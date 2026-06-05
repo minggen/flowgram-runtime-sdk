@@ -57,21 +57,28 @@ export const initialData: FlowDocumentJSON = {
         },
       },
       data: {
-        title: 'Condition',
-        conditions: [
+        title: '条件判断',
+        branch: [
           {
             key: 'if_0',
-            value: {
-              left: {
-                type: 'ref',
-                content: ['start_0', 'query'],
+            name: '分支 1',
+            logic: 'and',
+            conditions: [
+              {
+                key: 'condition_0',
+                value: {
+                  left: {
+                    type: 'ref',
+                    content: ['start_0', 'query'],
+                  },
+                  operator: 'contains',
+                  right: {
+                    type: 'constant',
+                    content: 'Hello Flow.',
+                  },
+                },
               },
-              operator: 'contains',
-              right: {
-                type: 'constant',
-                content: 'Hello Flow.',
-              },
-            },
+            ],
           },
         ],
       },

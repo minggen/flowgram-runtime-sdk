@@ -325,7 +325,7 @@ createRuntimePlugin({
 `wang.minggen.flowgram.runtime.server.RuntimeDevServer`。
 它会在 `http://127.0.0.1:4000/api/runtime` 提供运行时接口。
 该调试服务默认开启开发态 CORS，支持前端 dev server 跨端口调用和 `OPTIONS` 预检。
-同时会从 runtime jar 的 `META-INF/flowgram-editor` 资源目录托管内置页面：
+同时会从 runtime jar 的标准静态资源目录 `META-INF/resources/flow` 托管内置页面：
 
 ```text
 http://127.0.0.1:4000/flow?type=edit&bizType=demo&bizId=demo
@@ -382,11 +382,11 @@ cd flowgram-editor
 yarn build:prod
 ```
 
-并把 `flowgram-editor/dist` 复制到 runtime jar：
+并把 `flowgram-editor/dist` 复制到 runtime jar 的标准静态资源目录：
 
 ```text
-META-INF/flowgram-editor/index.html
-META-INF/flowgram-editor/static/...
+META-INF/resources/flow/index.html
+META-INF/resources/flow/static/...
 ```
 
 如果已经手动构建过前端，可以跳过 Maven 内的前端构建：
@@ -395,7 +395,9 @@ META-INF/flowgram-editor/static/...
 mvn package -Dflowgram.editor.build.skip=true
 ```
 
-在 Spring Boot 项目中桥接时，可以使用
+普通 `RuntimeDevServer` 会从同一个 classpath 目录读取 `/flow` 页面；Spring Boot 也能通过默认静态资源机制读取包内 `/flow/index.html` 和 `/flow/static/...`。
+
+在 Spring Boot 项目中桥接时，也可以使用
 `FlowRuntimeStaticResourceMapping.flowEditor()` 获取推荐映射：
 
 ```java
@@ -405,9 +407,12 @@ registry.addResourceHandler(mapping.getPathPattern())
     .addResourceLocations(mapping.getClasspathLocation());
 ```
 
-同时为 `/flow` 增加一个 controller/fallback，返回
-`classpath:/META-INF/flowgram-editor/index.html`，这样
+如果 Spring Boot 没有自动把 `/flow` fallback 到 index，可以为 `/flow` 增加一个 controller/fallback，返回
+`classpath:/META-INF/resources/flow/index.html`，这样
 `/baseurl/flow?type=edit&bizType=xxx&bizId=xxx` 可以直接进入内置页面。
+
+`flowgram-runtime-bridge/src/test/java` 下也提供
+`wang.minggen.flowgram.runtime.bridge.RuntimeBridgeDevServer`，用于桥接模块本地联调。
 
 ## 设计理念与架构优势
 

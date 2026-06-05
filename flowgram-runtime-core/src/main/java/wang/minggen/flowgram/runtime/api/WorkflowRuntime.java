@@ -217,13 +217,13 @@ public class WorkflowRuntime {
         throw new FlowRuntimeException(RuntimeErrorCode.MAX_EXECUTION_STEPS_EXCEEDED,
             "Max execution steps exceeded: " + maxExecutionSteps);
       }
-      trace.nodeStart(taskID, node.getId(), node.getType());
+      Map<String, Object> nodeInputs = new LinkedHashMap<String, Object>(current);
+      trace.nodeStart(taskID, node.getId(), node.getType(), nodeInputs, node.getData());
       if (RuntimeConstants.NODE_END.equals(node.getType())) {
         trace.nodeSuccess(taskID, node.getId(), node.getType(), current, current);
         return current;
       }
       String nextPortID = null;
-      Map<String, Object> nodeInputs = new LinkedHashMap<String, Object>(current);
       if (!RuntimeConstants.NODE_START.equals(node.getType())) {
         try {
           NodeExecutor executor = executors.get(node.getType());
@@ -273,8 +273,8 @@ public class WorkflowRuntime {
     Map<String, Object> current = input.getInputs() == null
         ? new LinkedHashMap<String, Object>()
         : new LinkedHashMap<String, Object>(input.getInputs());
-    trace.nodeStart(taskID, node.getId(), node.getType());
     Map<String, Object> nodeInputs = new LinkedHashMap<String, Object>(current);
+    trace.nodeStart(taskID, node.getId(), node.getType(), nodeInputs, node.getData());
     try {
       if (RuntimeConstants.NODE_START.equals(node.getType())) {
         current = defaultsFromOutputs(node.getData(), current);

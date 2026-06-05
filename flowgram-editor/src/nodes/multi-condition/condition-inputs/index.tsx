@@ -3,13 +3,18 @@
  * SPDX-License-Identifier: MIT
  */
 
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useState } from 'react';
 
 import { nanoid } from 'nanoid';
 import { Field, FieldArray, I18n, WorkflowNodePortsData } from '@flowgram.ai/free-layout-editor';
 import { ConditionRow, ConditionRowValueType } from '@flowgram.ai/form-materials';
-import { Button, Select, Space } from '@douyinfe/semi-ui';
-import { IconCrossCircleStroked, IconDelete, IconPlus } from '@douyinfe/semi-icons';
+import { Button, Input, Select, Space } from '@douyinfe/semi-ui';
+import {
+  IconCrossCircleStroked,
+  IconDelete,
+  IconEditStroked,
+  IconPlus,
+} from '@douyinfe/semi-icons';
 
 import { useNodeRenderContext, useIsSidebar } from '../../../hooks';
 import { Feedback, FormItem } from '../../../form-components';
@@ -22,8 +27,77 @@ interface ConditionValue {
 
 interface BranchItem {
   key: string;
+  name?: string;
   logic: string; // 'and' | 'or'
   conditions: ConditionValue[];
+}
+
+function BranchNameEditor({
+  value,
+  fallback,
+  readonly,
+  onChange,
+}: {
+  value?: string;
+  fallback: string;
+  readonly?: boolean;
+  onChange: (value: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value || fallback);
+  const label = value || fallback;
+  const commit = () => {
+    const next = draft.trim() || fallback;
+    onChange(next);
+    setDraft(next);
+    setEditing(false);
+  };
+
+  if (editing && !readonly) {
+    return (
+      <Input
+        autoFocus
+        size="small"
+        value={draft}
+        style={{ width: '100%' }}
+        onBlur={commit}
+        onChange={setDraft}
+        onEnterPress={commit}
+      />
+    );
+  }
+
+  return (
+    <span
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0, width: '100%' }}
+      onDoubleClick={() => !readonly && setEditing(true)}
+    >
+      <span
+        style={{
+          flex: '0 1 auto',
+          minWidth: 0,
+          maxWidth: 'calc(100% - 28px)',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {label}
+      </span>
+      {!readonly && (
+        <Button
+          size="small"
+          theme="borderless"
+          style={{ flexShrink: 0 }}
+          icon={<IconEditStroked />}
+          onClick={() => {
+            setDraft(label);
+            setEditing(true);
+          }}
+        />
+      )}
+    </span>
+  );
 }
 
 export function ConditionInputs() {
@@ -45,8 +119,20 @@ export function ConditionInputs() {
               {({ field, fieldState }) => (
                 <FormItem
                   type="boolean"
-                  labelWidth={100}
-                  name={I18n.t(`分支 ${index + 1}`)}
+                  labelWidth={280}
+                  name={
+                    <BranchNameEditor
+                      value={field.value.name}
+                      fallback={I18n.t(`分支 ${index + 1}`)}
+                      readonly={readonly}
+                      onChange={(name) =>
+                        field.onChange({
+                          ...field.value,
+                          name,
+                        })
+                      }
+                    />
+                  }
                   vertical
                   required={index === 0}
                 >
@@ -166,6 +252,7 @@ export function ConditionInputs() {
                 onClick={() =>
                   conditions.append({
                     key: `branch_${nanoid(6)}`,
+                    name: I18n.t(`分支 ${(conditions.value?.length || 0) + 1}`),
                     logic: 'and',
                     conditions: [
                       {

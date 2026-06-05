@@ -3,14 +3,20 @@ package wang.minggen.flowgram.runtime.observability;
 import wang.minggen.flowgram.runtime.schema.WorkflowNodeSchema;
 import wang.minggen.flowgram.runtime.schema.WorkflowSchema;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class ExecutionTrace {
+  private static final Logger LOGGER = Logger.getLogger(ExecutionTrace.class.getName());
+
   private final AtomicLong sequence = new AtomicLong();
   private final AtomicLong version = new AtomicLong();
   private final Map<String, CanvasNodeState> nodes = new LinkedHashMap<String, CanvasNodeState>();
@@ -34,6 +40,11 @@ public class ExecutionTrace {
   }
 
   public synchronized void nodeStart(String taskID, String nodeID, String nodeType) {
+    nodeStart(taskID, nodeID, nodeType, null, null);
+  }
+
+  public synchronized void nodeStart(String taskID, String nodeID, String nodeType,
+                                     Map<String, Object> inputs, Object data) {
     CanvasNodeState state = nodeState(nodeID, nodeType);
     state.setStatus(NodeRunState.RUNNING);
     state.setStartTime(System.currentTimeMillis());
@@ -41,7 +52,12 @@ public class ExecutionTrace {
     state.setDurationMs(0L);
     state.setErrorMessage(null);
     version.incrementAndGet();
-    append(taskID, nodeID, nodeType, "NODE_START", "Node started", null);
+    String inputSummary = summarize(inputs);
+    String dataSummary = summarizeObject(data);
+    append(taskID, nodeID, nodeType, "NODE_START", "Node started", null,
+        "INFO", 0L, inputSummary, null, null);
+    LOGGER.info("flowgram node start taskID=" + taskID + " nodeID=" + nodeID + " nodeType=" + nodeType
+        + " inputs=" + inputSummary + " data=" + dataSummary);
   }
 
   public synchronized void nodeSuccess(String taskID, String nodeID, String nodeType) {
@@ -62,8 +78,13 @@ public class ExecutionTrace {
     state.setDurationMs(Math.max(0L, state.getEndTime() - state.getStartTime()));
     addSnapshot(nodeID, inputs, outputs, branch, data, null);
     version.incrementAndGet();
+    String inputSummary = summarize(inputs);
+    String outputSummary = summarize(outputs);
     append(taskID, nodeID, nodeType, "NODE_SUCCESS", "Node succeeded", null,
-        "INFO", state.getDurationMs(), summarize(inputs), summarize(outputs));
+        "INFO", state.getDurationMs(), inputSummary, outputSummary, null);
+    LOGGER.info("flowgram node success taskID=" + taskID + " nodeID=" + nodeID + " nodeType=" + nodeType
+        + " durationMs=" + state.getDurationMs() + " branch=" + branch + " inputs=" + inputSummary
+        + " outputs=" + outputSummary);
   }
 
   public synchronized void nodeFailed(String taskID, String nodeID, String nodeType, Throwable throwable) {
@@ -72,10 +93,14 @@ public class ExecutionTrace {
     state.setEndTime(System.currentTimeMillis());
     state.setDurationMs(Math.max(0L, state.getEndTime() - state.getStartTime()));
     state.setErrorMessage(throwable == null ? null : throwable.getMessage());
-    addSnapshot(nodeID, null, null, null, null, state.getErrorMessage());
+    String stackTrace = stackTrace(throwable);
+    addSnapshot(nodeID, null, null, null, null, state.getErrorMessage(), stackTrace);
     version.incrementAndGet();
     append(taskID, nodeID, nodeType, "NODE_FAILED", "Node failed", state.getErrorMessage(),
-        "ERROR", state.getDurationMs(), null, null);
+        "ERROR", state.getDurationMs(), null, null, stackTrace);
+    LOGGER.log(Level.SEVERE, "flowgram node failed taskID=" + taskID + " nodeID=" + nodeID
+        + " nodeType=" + nodeType + " durationMs=" + state.getDurationMs()
+        + " error=" + state.getErrorMessage(), throwable);
   }
 
   public synchronized CanvasState canvasState(String taskID, long sinceVersion) {
@@ -139,13 +164,19 @@ public class ExecutionTrace {
 
   private void addSnapshot(String nodeID, Map<String, Object> inputs, Map<String, Object> outputs,
                            String branch, Object data, String error) {
+    addSnapshot(nodeID, inputs, outputs, branch, data, error, null);
+  }
+
+  private void addSnapshot(String nodeID, Map<String, Object> inputs, Map<String, Object> outputs,
+                           String branch, Object data, String error, String stackTrace) {
     List<NodeSnapshot> nodeSnapshots = snapshots.get(nodeID);
     if (nodeSnapshots == null) {
       nodeSnapshots = new ArrayList<NodeSnapshot>();
       snapshots.put(nodeID, nodeSnapshots);
     }
     nodeSnapshots.add(new NodeSnapshot(nodeID + "_" + (nodeSnapshots.size() + 1), nodeID,
-        copy(inputs), copy(outputs), data == null ? Collections.<String, Object>emptyMap() : data, branch, error));
+        copy(inputs), copy(outputs), data == null ? Collections.<String, Object>emptyMap() : data, branch, error,
+        stackTrace));
   }
 
   private Map<String, Object> nodeReports() {
@@ -204,6 +235,7 @@ public class ExecutionTrace {
     if (error != null) {
       Map<String, Object> message = new LinkedHashMap<String, Object>();
       message.put("message", error.getMessage());
+      message.put("stackTrace", stackTrace(error));
       message.put("timestamp", System.currentTimeMillis());
       errors.add(message);
     }
@@ -216,11 +248,11 @@ public class ExecutionTrace {
   }
 
   private void append(String taskID, String nodeID, String nodeType, String eventType, String message, String errorMessage) {
-    append(taskID, nodeID, nodeType, eventType, message, errorMessage, "INFO", 0L, null, null);
+    append(taskID, nodeID, nodeType, eventType, message, errorMessage, "INFO", 0L, null, null, null);
   }
 
   private void append(String taskID, String nodeID, String nodeType, String eventType, String message, String errorMessage,
-                      String level, long durationMs, String inputSummary, String outputSummary) {
+                      String level, long durationMs, String inputSummary, String outputSummary, String stackTrace) {
     long currentSequence = sequence.incrementAndGet();
     long timestamp = System.currentTimeMillis();
     ExecutionLog log = new ExecutionLog(currentSequence, timestamp, taskID, nodeID, nodeType, eventType, message, errorMessage);
@@ -230,6 +262,7 @@ public class ExecutionTrace {
     log.setDurationMs(durationMs);
     log.setInputSummary(inputSummary);
     log.setOutputSummary(outputSummary);
+    log.setStackTrace(stackTrace);
     logs.add(log);
     events.add(new ExecutionEvent(currentSequence, timestamp, taskID, nodeID, nodeType, eventType));
   }
@@ -239,5 +272,24 @@ public class ExecutionTrace {
       return "{}";
     }
     return "keys=" + value.keySet() + ", size=" + value.size();
+  }
+
+  private String summarizeObject(Object value) {
+    if (value == null) {
+      return "{}";
+    }
+    if (value instanceof Map) {
+      return summarize((Map<String, Object>) value);
+    }
+    return String.valueOf(value);
+  }
+
+  private String stackTrace(Throwable throwable) {
+    if (throwable == null) {
+      return null;
+    }
+    StringWriter writer = new StringWriter();
+    throwable.printStackTrace(new PrintWriter(writer));
+    return writer.toString();
   }
 }

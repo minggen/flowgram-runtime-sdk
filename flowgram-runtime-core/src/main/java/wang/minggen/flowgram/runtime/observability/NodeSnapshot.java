@@ -17,4 +17,5 @@ public class NodeSnapshot {
   private Object data;
   private String branch;
   private String error;
+  private String stackTrace;
 }

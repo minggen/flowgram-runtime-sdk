@@ -326,7 +326,7 @@ It serves runtime APIs at `http://127.0.0.1:4000/api/runtime`.
 The debug server enables development CORS by default, including `OPTIONS`
 preflight support for frontend dev servers running on another port.
 It also serves the embedded editor page from the runtime jar resource root
-`META-INF/flowgram-editor`:
+`META-INF/resources/flow`:
 
 ```text
 http://127.0.0.1:4000/flow?type=edit&bizType=demo&bizId=demo
@@ -384,11 +384,11 @@ cd flowgram-editor
 yarn build:prod
 ```
 
-Then it copies `flowgram-editor/dist` into the runtime jar:
+Then it copies `flowgram-editor/dist` into the runtime jar's standard static resource directory:
 
 ```text
-META-INF/flowgram-editor/index.html
-META-INF/flowgram-editor/static/...
+META-INF/resources/flow/index.html
+META-INF/resources/flow/static/...
 ```
 
 If the frontend has already been built, skip the Maven frontend build:
@@ -397,7 +397,11 @@ If the frontend has already been built, skip the Maven frontend build:
 mvn package -Dflowgram.editor.build.skip=true
 ```
 
-For Spring Boot bridge projects, use
+The plain `RuntimeDevServer` reads `/flow` from the same classpath directory.
+Spring Boot can also read packaged `/flow/index.html` and `/flow/static/...`
+through its default static resource handling.
+
+For Spring Boot bridge projects, you can also use
 `FlowRuntimeStaticResourceMapping.flowEditor()` for the recommended mapping:
 
 ```java
@@ -407,9 +411,14 @@ registry.addResourceHandler(mapping.getPathPattern())
     .addResourceLocations(mapping.getClasspathLocation());
 ```
 
-Also add a `/flow` controller/fallback that returns
-`classpath:/META-INF/flowgram-editor/index.html`, so
+If Spring Boot does not automatically fallback `/flow` to index, add a `/flow`
+controller/fallback that returns
+`classpath:/META-INF/resources/flow/index.html`, so
 `/baseurl/flow?type=edit&bizType=xxx&bizId=xxx` opens the embedded page.
+
+`flowgram-runtime-bridge/src/test/java` also includes
+`wang.minggen.flowgram.runtime.bridge.RuntimeBridgeDevServer` for bridge-module
+local debugging.
 
 ## Design Philosophy and Advantages
 

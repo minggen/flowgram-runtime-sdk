@@ -11,8 +11,8 @@ class FlowRuntimeStaticResourceBridgeTest {
     FlowRuntimeStaticResourceMapping mapping = FlowRuntimeStaticResourceMapping.flowEditor();
 
     assertThat(mapping.getPathPattern()).isEqualTo("/flow/**");
-    assertThat(mapping.getClasspathLocation()).isEqualTo("classpath:/META-INF/flowgram-editor/");
+    assertThat(mapping.getClasspathLocation()).isEqualTo("classpath:/META-INF/resources/flow/");
     assertThat(mapping.getIndexPath()).isEqualTo("/flow");
-    assertThat(mapping.getIndexResourcePath()).isEqualTo("classpath:/META-INF/flowgram-editor/index.html");
+    assertThat(mapping.getIndexResourcePath()).isEqualTo("classpath:/META-INF/resources/flow/index.html");
   }
 }

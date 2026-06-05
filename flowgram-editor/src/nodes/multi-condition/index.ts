@@ -16,11 +16,10 @@ import { formMeta } from './form-meta';
 
 let index = 0;
 export const MultiConditionNodeRegistry: FlowNodeRegistry = {
-  type: WorkflowNodeType.MultiCondition,
+  type: WorkflowNodeType.Condition,
   info: {
     icon: iconCondition,
-    description:
-      'Connect multiple downstream branches. Only the corresponding branch will be executed if the set conditions are met.',
+    description: '根据条件判断并连接多个下游分支，命中对应分支后继续执行。',
   },
   meta: {
     defaultPorts: [{ type: 'input' }],
@@ -35,13 +34,14 @@ export const MultiConditionNodeRegistry: FlowNodeRegistry = {
   formMeta,
   onAdd() {
     return {
-      id: `multi_condition_${nanoid(5)}`,
+      id: `condition_${nanoid(5)}`,
       type: 'condition',
       data: {
-        title: `多条件分支_${++index}`,
+        title: `条件判断_${++index}`,
         branch: [
           {
             key: `branch_${nanoid(5)}`,
+            name: '分支 1',
             logic: 'and',
             conditions: [
               {

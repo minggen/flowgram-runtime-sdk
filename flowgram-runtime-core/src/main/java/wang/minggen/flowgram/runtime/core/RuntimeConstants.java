@@ -59,7 +59,7 @@ public final class RuntimeConstants {
   public static final String API_RUNTIME_REPORT = "/api/runtime/report";
   public static final String API_RUNTIME_CANCEL = "/api/runtime/cancel";
   public static final String FLOW_EDITOR_PATH = "/flow";
-  public static final String FLOW_EDITOR_RESOURCE_ROOT = "META-INF/flowgram-editor";
+  public static final String FLOW_EDITOR_RESOURCE_ROOT = "META-INF/resources/flow";
   public static final String FLOW_EDITOR_INDEX = "index.html";
   public static final String INPUT_PREFIX = "input.";
 

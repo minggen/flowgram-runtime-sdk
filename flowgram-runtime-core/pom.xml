@@ -58,7 +58,7 @@
       </resource>
       <resource>
         <directory>${project.basedir}/../flowgram-editor/dist</directory>
-        <targetPath>META-INF/flowgram-editor</targetPath>
+        <targetPath>META-INF/resources/flow</targetPath>
         <filtering>false</filtering>
       </resource>
     </resources>

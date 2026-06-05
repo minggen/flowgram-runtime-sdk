@@ -18,7 +18,6 @@ import { HTTPNodeRegistry } from './http';
 import { GroupNodeRegistry } from './group';
 import { EndNodeRegistry } from './end';
 import { ContinueNodeRegistry } from './continue';
-import { ConditionNodeRegistry } from './condition';
 import { CommentNodeRegistry } from './comment';
 import { CodeNodeRegistry } from './code';
 import { BreakNodeRegistry } from './break';
@@ -28,7 +27,6 @@ export { WorkflowNodeType } from './constants';
 export { getWorkflowNodeDisplayName, workflowNodeDisplayNames } from './display-name';
 
 export const nodeRegistries: FlowNodeRegistry[] = [
-  ConditionNodeRegistry,
   StartNodeRegistry,
   EndNodeRegistry,
   LLMNodeRegistry,

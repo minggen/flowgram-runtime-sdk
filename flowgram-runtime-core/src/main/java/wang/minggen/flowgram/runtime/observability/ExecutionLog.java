@@ -21,6 +21,7 @@ public class ExecutionLog {
   private long durationMs;
   private String inputSummary;
   private String outputSummary;
+  private String stackTrace;
 
   public ExecutionLog(long sequence, long timestamp, String taskID, String nodeID, String nodeType,
                       String eventType, String message, String errorMessage) {

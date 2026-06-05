@@ -65,13 +65,52 @@ class WorkflowRuntimeObservabilityTest {
     assertThat(runtime.events(taskID, events.get(events.size() - 1).getSequence())).isEmpty();
   }
 
+  @Test
+  void exposesErrorStackTraceInLogsAndReportWhenNodeFails() throws Exception {
+    WorkflowRuntime runtime = WorkflowRuntime.builder()
+        .registerExecutor(new FailingExecutor())
+        .build();
+    try {
+      String taskID = runtime.run(new TaskRunInput(schema("fail_0", "fail-node"), new LinkedHashMap<String, Object>()));
+
+      try {
+        runtime.awaitResult(taskID, 1000L);
+      } catch (Exception ignored) {
+      }
+
+      ExecutionLog failedLog = null;
+      for (ExecutionLog log : runtime.logs(taskID, 0L)) {
+        if ("fail_0".equals(log.getNodeID()) && "NODE_FAILED".equals(log.getEventType())) {
+          failedLog = log;
+        }
+      }
+      assertThat(failedLog).isNotNull();
+      assertThat(failedLog.getLevel()).isEqualTo("ERROR");
+      assertThat(failedLog.getErrorMessage()).contains("boom");
+      assertThat(failedLog.getStackTrace()).contains("FailingExecutor");
+
+      @SuppressWarnings("unchecked")
+      Map<String, Object> messages = (Map<String, Object>) runtime.report(taskID, 0L, 0L).getMessages();
+      @SuppressWarnings("unchecked")
+      List<Map<String, Object>> errors = (List<Map<String, Object>>) messages.get("error");
+      assertThat(errors).isNotEmpty();
+      assertThat(String.valueOf(errors.get(0).get("stackTrace"))).contains("FailingExecutor");
+    } finally {
+      runtime.shutdown();
+    }
+  }
+
   private WorkflowSchema schema() {
+    return schema("custom_0", "add-greeting");
+  }
+
+  private WorkflowSchema schema(String middleId, String middleType) {
     WorkflowNodeSchema start = node("start_0", "start");
-    WorkflowNodeSchema custom = node("custom_0", "add-greeting");
+    WorkflowNodeSchema custom = node(middleId, middleType);
     WorkflowNodeSchema end = node("end_0", "end");
     WorkflowSchema schema = new WorkflowSchema();
     schema.setNodes(Arrays.asList(start, custom, end));
-    schema.setEdges(Arrays.asList(edge("start_0", "custom_0"), edge("custom_0", "end_0")));
+    schema.setEdges(Arrays.asList(edge("start_0", middleId), edge(middleId, "end_0")));
     return schema;
   }
 
@@ -100,6 +139,18 @@ class WorkflowRuntimeObservabilityTest {
       Map<String, Object> outputs = new LinkedHashMap<String, Object>(context.getInputs());
       outputs.put("greeting", "Hello " + context.getInputs().get("name"));
       return new ExecutionResult(outputs);
+    }
+  }
+
+  private static class FailingExecutor implements NodeExecutor {
+    @Override
+    public String type() {
+      return "fail-node";
+    }
+
+    @Override
+    public ExecutionResult execute(ExecutionContext context) {
+      throw new IllegalStateException("boom");
     }
   }
 }

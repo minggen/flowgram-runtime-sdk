@@ -152,8 +152,29 @@ class WorkflowRuntimeDebugHttpServerTest {
       assertThat(page).contains("flowgram editor test page");
       assertThat(page).contains("<base href=\"/flow/\">");
 
-      String asset = getText(info.getPort(), "/flow/assets/app.js");
+      String asset = getText(info.getPort(), "/flow/static/app.js");
       assertThat(asset).contains("flowgram editor test asset");
+    } finally {
+      runtime.shutdown();
+    }
+  }
+
+  @Test
+  void debugHttpServerServesFlowEditorIndexForAllPageEntryVariants() throws Exception {
+    WorkflowRuntime runtime = WorkflowRuntime.builder()
+        .debugServerEnabled(true)
+        .debugServerPort(0)
+        .build();
+    try {
+      DebugServerInfo info = runtime.serverInfo();
+      assertFlowPage(info.getPort(), "/flow");
+      assertFlowPage(info.getPort(), "/flow/");
+      assertFlowPage(info.getPort(), "/flow?type=log&bizType=demo&bizId=1&runId=run-1");
+      assertFlowPage(info.getPort(), "/flow?type=view&bizType=demo&bizId=1");
+      assertFlowPage(info.getPort(), "/flow?type=edit&bizType=demo&bizId=1");
+      assertFlowPage(info.getPort(), "/flow/log");
+      assertFlowPage(info.getPort(), "/flow/view");
+      assertFlowPage(info.getPort(), "/flow/edit");
     } finally {
       runtime.shutdown();
     }
@@ -217,6 +238,12 @@ class WorkflowRuntimeDebugHttpServerTest {
     } finally {
       input.close();
     }
+  }
+
+  private void assertFlowPage(int port, String path) throws Exception {
+    String page = getText(port, path);
+    assertThat(page).contains("flowgram editor test page");
+    assertThat(page).contains("<base href=\"/flow/\">");
   }
 
   private byte[] readAll(InputStream input) throws Exception {

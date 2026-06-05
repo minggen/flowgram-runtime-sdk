@@ -14,7 +14,7 @@ const { Text } = Typography;
 
 interface FormItemProps {
   children: React.ReactNode;
-  name: string;
+  name: React.ReactNode;
   type?: string;
   required?: boolean;
   description?: string;
@@ -34,16 +34,23 @@ export function FormItem({
   vertical,
   style,
 }: FormItemProps): JSX.Element {
+  const fullWidthLabel = vertical && typeof name !== 'string';
   const renderTitle = useCallback(
-    (showTooltip?: boolean) => (
-      <div style={{ width: '0', display: 'flex', flex: '1' }}>
-        <Text style={{ width: '100%' }} ellipsis={{ showTooltip: !!showTooltip }}>
+    (showTooltip?: boolean) =>
+      typeof name === 'string' ? (
+        <div style={{ width: '0', display: 'flex', flex: '1' }}>
+          <Text style={{ width: '100%' }} ellipsis={{ showTooltip: !!showTooltip }}>
+            {name}
+            {required && <span style={{ color: '#f93920', paddingLeft: '2px' }}>*</span>}
+          </Text>
+        </div>
+      ) : (
+        <div style={{ width: '100%', display: 'flex', minWidth: 0 }}>
           {name}
           {required && <span style={{ color: '#f93920', paddingLeft: '2px' }}>*</span>}
-        </Text>
-      </div>
-    ),
-    []
+        </div>
+      ),
+    [name, required]
   );
   return (
     <div
@@ -68,9 +75,9 @@ export function FormItem({
           justifyContent: 'center',
           alignItems: 'center',
           color: 'var(--semi-color-text-0)',
-          width: labelWidth || 118,
-          minWidth: labelWidth || 118,
-          maxWidth: labelWidth || 118,
+          width: fullWidthLabel ? '100%' : labelWidth || 118,
+          minWidth: fullWidthLabel ? 0 : labelWidth || 118,
+          maxWidth: fullWidthLabel ? '100%' : labelWidth || 118,
           position: 'relative',
           display: 'flex',
           columnGap: 4,
