@@ -12,8 +12,13 @@ import java.util.Map;
 @AllArgsConstructor
 public class ExecutionResult {
   Map<String, Object> outputs;
+  String branch;
 
   public Map<String, Object> getOutputs() {
     return outputs == null ? Collections.<String, Object>emptyMap() : outputs;
+  }
+
+  public ExecutionResult(Map<String, Object> outputs) {
+    this(outputs, null);
   }
 }

@@ -13,10 +13,11 @@ import styles from './index.module.less';
 interface TestRunJsonInputProps {
   values: Record<string, unknown>;
   setValues: (values: Record<string, unknown>) => void;
+  nodeID?: string;
 }
 
-export const TestRunJsonInput: FC<TestRunJsonInputProps> = ({ values, setValues }) => {
-  const formMeta = useFormMeta();
+export const TestRunJsonInput: FC<TestRunJsonInputProps> = ({ values, setValues, nodeID }) => {
+  const formMeta = useFormMeta(nodeID);
 
   useSyncDefault({
     formMeta,

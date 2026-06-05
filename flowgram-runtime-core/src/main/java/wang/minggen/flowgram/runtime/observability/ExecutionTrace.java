@@ -4,6 +4,7 @@ import wang.minggen.flowgram.runtime.schema.WorkflowNodeSchema;
 import wang.minggen.flowgram.runtime.schema.WorkflowSchema;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,11 +14,15 @@ public class ExecutionTrace {
   private final AtomicLong sequence = new AtomicLong();
   private final AtomicLong version = new AtomicLong();
   private final Map<String, CanvasNodeState> nodes = new LinkedHashMap<String, CanvasNodeState>();
+  private final Map<String, List<NodeSnapshot>> snapshots = new LinkedHashMap<String, List<NodeSnapshot>>();
   private final List<ExecutionLog> logs = new ArrayList<ExecutionLog>();
   private final List<ExecutionEvent> events = new ArrayList<ExecutionEvent>();
+  private long workflowStartTime;
 
   public synchronized void init(WorkflowSchema schema) {
     nodes.clear();
+    snapshots.clear();
+    workflowStartTime = System.currentTimeMillis();
     if (schema == null || schema.getNodes() == null) {
       return;
     }
@@ -45,10 +50,17 @@ public class ExecutionTrace {
 
   public synchronized void nodeSuccess(String taskID, String nodeID, String nodeType,
                                        Map<String, Object> inputs, Map<String, Object> outputs) {
+    nodeSuccess(taskID, nodeID, nodeType, inputs, outputs, null, null);
+  }
+
+  public synchronized void nodeSuccess(String taskID, String nodeID, String nodeType,
+                                       Map<String, Object> inputs, Map<String, Object> outputs,
+                                       String branch, Object data) {
     CanvasNodeState state = nodeState(nodeID, nodeType);
     state.setStatus(NodeRunState.SUCCESS);
     state.setEndTime(System.currentTimeMillis());
     state.setDurationMs(Math.max(0L, state.getEndTime() - state.getStartTime()));
+    addSnapshot(nodeID, inputs, outputs, branch, data, null);
     version.incrementAndGet();
     append(taskID, nodeID, nodeType, "NODE_SUCCESS", "Node succeeded", null,
         "INFO", state.getDurationMs(), summarize(inputs), summarize(outputs));
@@ -60,6 +72,7 @@ public class ExecutionTrace {
     state.setEndTime(System.currentTimeMillis());
     state.setDurationMs(Math.max(0L, state.getEndTime() - state.getStartTime()));
     state.setErrorMessage(throwable == null ? null : throwable.getMessage());
+    addSnapshot(nodeID, null, null, null, null, state.getErrorMessage());
     version.incrementAndGet();
     append(taskID, nodeID, nodeType, "NODE_FAILED", "Node failed", state.getErrorMessage(),
         "ERROR", state.getDurationMs(), null, null);
@@ -79,6 +92,20 @@ public class ExecutionTrace {
           state.getErrorMessage()));
     }
     return new CanvasState(taskID, version.get(), snapshot);
+  }
+
+  public synchronized Map<String, Object> report(String taskID, Map<String, Object> workflowInputs,
+                                                 Map<String, Object> workflowOutputs,
+                                                 boolean done, boolean cancelled, Throwable error) {
+    Map<String, Object> report = new LinkedHashMap<String, Object>();
+    report.put("id", taskID);
+    report.put("taskID", taskID);
+    report.put("inputs", workflowInputs == null ? Collections.<String, Object>emptyMap() : workflowInputs);
+    report.put("outputs", workflowOutputs == null ? Collections.<String, Object>emptyMap() : workflowOutputs);
+    report.put("workflowStatus", workflowStatus(done, cancelled, error));
+    report.put("reports", nodeReports());
+    report.put("messages", messages(error));
+    return report;
   }
 
   public synchronized List<ExecutionLog> logs(long sinceSequence) {
@@ -108,6 +135,84 @@ public class ExecutionTrace {
       nodes.put(nodeID, state);
     }
     return state;
+  }
+
+  private void addSnapshot(String nodeID, Map<String, Object> inputs, Map<String, Object> outputs,
+                           String branch, Object data, String error) {
+    List<NodeSnapshot> nodeSnapshots = snapshots.get(nodeID);
+    if (nodeSnapshots == null) {
+      nodeSnapshots = new ArrayList<NodeSnapshot>();
+      snapshots.put(nodeID, nodeSnapshots);
+    }
+    nodeSnapshots.add(new NodeSnapshot(nodeID + "_" + (nodeSnapshots.size() + 1), nodeID,
+        copy(inputs), copy(outputs), data == null ? Collections.<String, Object>emptyMap() : data, branch, error));
+  }
+
+  private Map<String, Object> nodeReports() {
+    Map<String, Object> reports = new LinkedHashMap<String, Object>();
+    for (Map.Entry<String, CanvasNodeState> entry : nodes.entrySet()) {
+      CanvasNodeState state = entry.getValue();
+      Map<String, Object> report = new LinkedHashMap<String, Object>();
+      report.put("id", state.getNodeID());
+      report.put("status", workflowStatus(state.getStatus()));
+      report.put("terminated", terminated(state.getStatus()));
+      report.put("startTime", state.getStartTime());
+      report.put("endTime", state.getEndTime());
+      report.put("timeCost", state.getDurationMs());
+      List<NodeSnapshot> nodeSnapshots = snapshots.get(state.getNodeID());
+      report.put("snapshots", nodeSnapshots == null ? Collections.<NodeSnapshot>emptyList() : nodeSnapshots);
+      reports.put(state.getNodeID(), report);
+    }
+    return reports;
+  }
+
+  private Map<String, Object> workflowStatus(boolean done, boolean cancelled, Throwable error) {
+    long now = System.currentTimeMillis();
+    Map<String, Object> status = new LinkedHashMap<String, Object>();
+    status.put("status", error == null ? (cancelled ? "canceled" : (done ? "succeeded" : "processing")) : "failed");
+    status.put("terminated", done || cancelled || error != null);
+    status.put("startTime", workflowStartTime);
+    status.put("endTime", done || cancelled || error != null ? now : 0L);
+    status.put("timeCost", Math.max(0L, now - workflowStartTime));
+    return status;
+  }
+
+  private String workflowStatus(NodeRunState status) {
+    if (status == NodeRunState.RUNNING) {
+      return "processing";
+    }
+    if (status == NodeRunState.SUCCESS) {
+      return "succeeded";
+    }
+    if (status == NodeRunState.FAILED) {
+      return "failed";
+    }
+    return "pending";
+  }
+
+  private boolean terminated(NodeRunState status) {
+    return status == NodeRunState.SUCCESS || status == NodeRunState.FAILED;
+  }
+
+  private Map<String, Object> messages(Throwable error) {
+    Map<String, Object> messages = new LinkedHashMap<String, Object>();
+    messages.put("log", Collections.emptyList());
+    messages.put("info", Collections.emptyList());
+    messages.put("debug", Collections.emptyList());
+    messages.put("warning", Collections.emptyList());
+    List<Map<String, Object>> errors = new ArrayList<Map<String, Object>>();
+    if (error != null) {
+      Map<String, Object> message = new LinkedHashMap<String, Object>();
+      message.put("message", error.getMessage());
+      message.put("timestamp", System.currentTimeMillis());
+      errors.add(message);
+    }
+    messages.put("error", errors);
+    return messages;
+  }
+
+  private Map<String, Object> copy(Map<String, Object> value) {
+    return value == null ? Collections.<String, Object>emptyMap() : new LinkedHashMap<String, Object>(value);
   }
 
   private void append(String taskID, String nodeID, String nodeType, String eventType, String message, String errorMessage) {

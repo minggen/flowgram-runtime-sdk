@@ -28,7 +28,7 @@ const nodeFormPanelFactory: PanelFactory<NodeFormPanelProps> = {
 const testRunPanelFactory: PanelFactory<TestRunSidePanelProps> = {
   key: PanelType.TestRunFormPanel,
   defaultSize: 400,
-  render: () => <TestRunSidePanel />,
+  render: (props?: TestRunSidePanelProps) => <TestRunSidePanel {...props} />,
 };
 
 const problemPanelFactory: PanelFactory<void> = {

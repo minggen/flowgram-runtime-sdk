@@ -4,6 +4,23 @@
  */
 
 export interface ServerError {
-  code: string;
+  code: string | number;
   message: string;
+}
+
+export interface NodeRunInput {
+  schema: string;
+  nodeID: string;
+  inputs: Record<string, unknown>;
+}
+
+export interface NodeRunOutput {
+  taskID: string;
+}
+
+export interface ServerEnvelope<T> {
+  success: boolean;
+  data?: T;
+  code?: string | number;
+  message?: string;
 }

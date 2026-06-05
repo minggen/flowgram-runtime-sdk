@@ -37,8 +37,32 @@ class WorkflowRuntimeApiSurfaceTest {
       assertThat(report.getCanvasState().getNodes()).containsKey("block_0");
       assertThat(report.getLogs()).isNotEmpty();
       assertThat(report.getEvents()).isNotEmpty();
+      assertThat(report.getWorkflowStatus()).containsKey("status");
+      assertThat(report.getReports()).containsKey("block_0");
 
       assertThat(runtime.cancel(taskID)).isTrue();
+    } finally {
+      runtime.shutdown();
+    }
+  }
+
+  @Test
+  void runNodeExecutesOnlyTargetNodeAndProducesNodeReport() throws Exception {
+    WorkflowRuntime runtime = WorkflowRuntime.builder()
+        .registerExecutor(new EchoExecutor())
+        .build();
+    try {
+      Map<String, Object> inputs = new LinkedHashMap<String, Object>();
+      inputs.put("name", "Ada");
+      String taskID = runtime.runNode(new NodeRunInput(schema("echo_0", "echo"), "echo_0", inputs));
+
+      Map<String, Object> outputs = runtime.awaitResult(taskID, 1000L);
+      TaskReport report = runtime.report(taskID, 0L, 0L);
+
+      assertThat(outputs).containsEntry("echo", "Ada");
+      assertThat(report.getReports()).containsKey("echo_0");
+      assertThat(report.getReports()).containsKey("start_0");
+      assertThat(String.valueOf(report.getReports().get("start_0"))).contains("pending");
     } finally {
       runtime.shutdown();
     }
@@ -83,6 +107,20 @@ class WorkflowRuntimeApiSurfaceTest {
     public ExecutionResult execute(ExecutionContext context) throws Exception {
       Thread.sleep(5000L);
       return new ExecutionResult(new LinkedHashMap<String, Object>());
+    }
+  }
+
+  private static class EchoExecutor implements NodeExecutor {
+    @Override
+    public String type() {
+      return "echo";
+    }
+
+    @Override
+    public ExecutionResult execute(ExecutionContext context) {
+      Map<String, Object> outputs = new LinkedHashMap<String, Object>();
+      outputs.put("echo", context.getInputs().get("name"));
+      return new ExecutionResult(outputs);
     }
   }
 }

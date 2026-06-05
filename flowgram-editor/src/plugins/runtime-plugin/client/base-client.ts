@@ -6,6 +6,8 @@
 import { FlowGramAPIName, IRuntimeClient } from '@flowgram.ai/runtime-interface';
 import { injectable } from '@flowgram.ai/free-layout-editor';
 
+import type { NodeRunInput, NodeRunOutput } from './server-client/type';
+
 @injectable()
 export class WorkflowRuntimeClient implements IRuntimeClient {
   constructor() {}
@@ -19,4 +21,6 @@ export class WorkflowRuntimeClient implements IRuntimeClient {
   public [FlowGramAPIName.TaskCancel]: IRuntimeClient[FlowGramAPIName.TaskCancel];
 
   public [FlowGramAPIName.TaskValidate]: IRuntimeClient[FlowGramAPIName.TaskValidate];
+
+  public NodeRun: (input: NodeRunInput) => Promise<NodeRunOutput | undefined>;
 }

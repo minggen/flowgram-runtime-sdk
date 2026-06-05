@@ -12,24 +12,14 @@ import { formMeta } from './form-meta';
 
 let index = 0;
 
-const defaultCode = `// Here, you can retrieve input variables from the node using 'params' and output results using 'ret'.
-// 'params' has been correctly injected into the environment.
-// Here's an example of getting the value of the parameter named 'input' from the node input:
-// const input = params.input;
-// Here's an example of outputting a 'ret' object containing multiple data types:
-// const ret = { "name": 'Xiaoming', "hobbies": ["Reading", "Traveling"] };
-
-async function main({ params }) {
-  // Build the output object
-  const ret = {
-    key0: params.input + params.input, // Concatenate the input parameter 'input' twice
-    key1: ["hello", "world"], // Output an array
-    key2: { // Output an Object
-      key21: "hi"
-    },
-  };
-
-  return ret;
+const defaultCode = `// MagicScript can read node inputs directly by variable name.
+// Example: input is injected from inputsValues.input.
+return {
+  key0: input + input,
+  key1: ['hello', 'world'],
+  key2: {
+    key21: 'hi'
+  }
 }`;
 
 export const CodeNodeRegistry: FlowNodeRegistry = {
@@ -54,7 +44,7 @@ export const CodeNodeRegistry: FlowNodeRegistry = {
           input: { type: 'constant', content: '' },
         },
         script: {
-          language: 'javascript',
+          language: 'magic-script',
           content: defaultCode,
         },
         outputs: {

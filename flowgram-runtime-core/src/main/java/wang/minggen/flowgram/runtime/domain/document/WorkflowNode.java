@@ -21,7 +21,7 @@ public class WorkflowNode {
   WorkflowNode(WorkflowNodeSchema schema) {
     this.id = schema.getId();
     this.type = schema.getType();
-    this.data = schema.getData();
+    this.data = schema.getData() == null ? new LinkedHashMap<String, Object>() : schema.getData();
   }
 
   void addPrev(WorkflowNode node) {

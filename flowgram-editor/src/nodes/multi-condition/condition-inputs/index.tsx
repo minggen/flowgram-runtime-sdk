@@ -21,6 +21,7 @@ interface ConditionValue {
 }
 
 interface BranchItem {
+  key: string;
   logic: string; // 'and' | 'or'
   conditions: ConditionValue[];
 }
@@ -110,7 +111,7 @@ export function ConditionInputs() {
                       ))}
                     </div>
 
-                    <ConditionPort data-port-id={`${branch.name}`} data-port-type="output" />
+                    <ConditionPort data-port-id={field.value.key} data-port-type="output" />
                   </ConditionBranch>
 
                   {/* remove current branch and add new condition*/}
@@ -164,6 +165,7 @@ export function ConditionInputs() {
                 icon={<IconPlus />}
                 onClick={() =>
                   conditions.append({
+                    key: `branch_${nanoid(6)}`,
                     logic: 'and',
                     conditions: [
                       {

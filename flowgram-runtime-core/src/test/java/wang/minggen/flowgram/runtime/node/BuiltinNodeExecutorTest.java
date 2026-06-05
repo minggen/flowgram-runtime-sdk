@@ -47,6 +47,25 @@ class BuiltinNodeExecutorTest {
   }
 
   @Test
+  void codeNodeRunsMagicScriptObjectScriptAndExpandsObjectResult() throws Exception {
+    WorkflowRuntime runtime = WorkflowRuntime.builder().registerDefaultExecutors(true).build();
+    Map<String, Object> script = new LinkedHashMap<String, Object>();
+    script.put("language", "magic-script");
+    script.put("content", "return { fullName: name + '-coded', score: 100 };");
+    Map<String, Object> data = new LinkedHashMap<String, Object>();
+    data.put("script", script);
+    Map<String, Object> inputs = new LinkedHashMap<String, Object>();
+    inputs.put("name", "Ada");
+
+    String taskID = runtime.run(new TaskRunInput(schema(node("code_0", "code", data)), inputs));
+    Map<String, Object> outputs = runtime.awaitResult(taskID, 1000L);
+
+    assertThat(outputs).containsEntry("name", "Ada");
+    assertThat(outputs).containsEntry("fullName", "Ada-coded");
+    assertThat(outputs).containsEntry("score", 100);
+  }
+
+  @Test
   void httpNodeCallsRemoteEndpointAndReturnsStatusAndBody() throws Exception {
     HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     server.createContext("/hello", new HttpHandler() {
@@ -81,6 +100,54 @@ class BuiltinNodeExecutorTest {
     }
   }
 
+  @Test
+  void httpNodeResolvesFlowGramFieldsForHeadersParamsAndJsonBody() throws Exception {
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    final Map<String, Object> observed = new LinkedHashMap<String, Object>();
+    server.createContext("/echo", new HttpHandler() {
+      @Override
+      public void handle(HttpExchange exchange) throws java.io.IOException {
+        observed.put("query", exchange.getRequestURI().getRawQuery());
+        observed.put("header", exchange.getRequestHeaders().getFirst("X-Token"));
+        observed.put("body", readBody(exchange));
+        byte[] body = "ok".getBytes("UTF-8");
+        exchange.sendResponseHeaders(200, body.length);
+        OutputStream output = exchange.getResponseBody();
+        output.write(body);
+        output.close();
+      }
+    });
+    server.start();
+    try {
+      WorkflowRuntime runtime = WorkflowRuntime.builder().registerDefaultExecutors(true).build();
+      Map<String, Object> data = new LinkedHashMap<String, Object>();
+      data.put("api", map("method", "POST", "url", flow("template",
+          "http://127.0.0.1:" + server.getAddress().getPort() + "/echo")));
+      data.put("headersSource", map("mode", "fields"));
+      data.put("headersValues", map("X-Token", flow("constant", "abc")));
+      data.put("paramsSource", map("mode", "fields"));
+      data.put("paramsValues", map("q", flow("constant", "Ada")));
+      data.put("body", map("bodyType", "JSON", "source", map("mode", "fields"),
+          "json", flow("template", "{\"name\":\"{{name}}\"}")));
+
+      String taskID = runtime.run(new TaskRunInput(schema(node("http_0", "http", data)), singleton("name", "Ada")));
+      Map<String, Object> outputs = runtime.awaitResult(taskID, 1000L);
+
+      assertThat(outputs).containsEntry("statusCode", 200);
+      assertThat(observed).containsEntry("query", "q=Ada");
+      assertThat(observed).containsEntry("header", "abc");
+      assertThat(observed).containsEntry("body", "{\"name\":\"Ada\"}");
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  private String readBody(HttpExchange exchange) throws java.io.IOException {
+    java.io.InputStream input = exchange.getRequestBody();
+    java.util.Scanner scanner = new java.util.Scanner(input, "UTF-8").useDelimiter("\\A");
+    return scanner.hasNext() ? scanner.next() : "";
+  }
+
   private WorkflowSchema schema(WorkflowNodeSchema middle) {
     WorkflowNodeSchema start = node("start_0", "start", null);
     WorkflowNodeSchema end = node("end_0", "end", null);
@@ -109,5 +176,17 @@ class BuiltinNodeExecutorTest {
     Map<String, Object> map = new LinkedHashMap<String, Object>();
     map.put(key, value);
     return map;
+  }
+
+  private Map<String, Object> map(Object... pairs) {
+    Map<String, Object> map = new LinkedHashMap<String, Object>();
+    for (int index = 0; index < pairs.length; index += 2) {
+      map.put(String.valueOf(pairs[index]), pairs[index + 1]);
+    }
+    return map;
+  }
+
+  private Map<String, Object> flow(String type, Object content) {
+    return map("type", type, "content", content);
   }
 }

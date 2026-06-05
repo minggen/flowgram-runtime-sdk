@@ -6,12 +6,18 @@
 import { useState, useEffect } from 'react';
 
 import { useClientContext, CommandService } from '@flowgram.ai/free-layout-editor';
-import { Button } from '@douyinfe/semi-ui';
-import { IconClose, IconSmallTriangleDown, IconSmallTriangleLeft } from '@douyinfe/semi-icons';
+import { Button, Tooltip } from '@douyinfe/semi-ui';
+import {
+  IconClose,
+  IconPlay,
+  IconSmallTriangleDown,
+  IconSmallTriangleLeft,
+} from '@douyinfe/semi-icons';
 
 import { toggleLoopExpanded } from '../../utils';
 import { FlowCommandId } from '../../shortcuts';
-import { useNodeFormPanel } from '../../plugins/panel-manager-plugin/hooks';
+import { useNodeFormPanel, useTestRunFormPanel } from '../../plugins/panel-manager-plugin/hooks';
+import { WorkflowNodeType } from '../../nodes';
 import { useIsSidebar, useNodeRenderContext } from '../../hooks';
 import { NodeMenu } from '../../components/node-menu';
 import { getIcon } from './utils';
@@ -23,6 +29,7 @@ export function FormHeader() {
   const [titleEdit, updateTitleEdit] = useState<boolean>(false);
   const ctx = useClientContext();
   const isSidebar = useIsSidebar();
+  const { open: openTestRunPanel } = useTestRunFormPanel();
   const handleExpand = (e: React.MouseEvent) => {
     toggleExpand();
     e.stopPropagation(); // Disable clicking prevents the sidebar from opening
@@ -30,6 +37,14 @@ export function FormHeader() {
   const { close: closePanel } = useNodeFormPanel();
   const handleDelete = () => {
     ctx.get<CommandService>(CommandService).executeCommand(FlowCommandId.DELETE, [node]);
+  };
+  const handleRunNode = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    openTestRunPanel({
+      mode: 'node',
+      nodeID: node.id,
+      title: node.form?.getValueIn<string>('title') || node.id,
+    });
   };
   const handleClose = () => {
     closePanel();
@@ -56,6 +71,21 @@ export function FormHeader() {
       )}
       {readonly ? undefined : (
         <Operators>
+          {![
+            WorkflowNodeType.Comment,
+            WorkflowNodeType.BlockStart,
+            WorkflowNodeType.BlockEnd,
+          ].includes(node.flowNodeType as WorkflowNodeType) && (
+            <Tooltip content="Run node">
+              <Button
+                type="primary"
+                icon={<IconPlay size="small" />}
+                size="small"
+                theme="borderless"
+                onClick={handleRunNode}
+              />
+            </Tooltip>
+          )}
           <NodeMenu node={node} deleteNode={handleDelete} updateTitleEdit={updateTitleEdit} />
         </Operators>
       )}

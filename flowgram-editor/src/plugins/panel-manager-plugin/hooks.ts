@@ -5,6 +5,7 @@
 
 import { usePanelManager } from '@flowgram.ai/panel-manager-plugin';
 
+import type { TestRunSidePanelProps } from '../../components/testrun/testrun-panel/test-run-panel';
 import type { NodeFormPanelProps } from '../../components/sidebar/node-form-panel';
 import { PanelType } from './constants';
 
@@ -24,8 +25,10 @@ export const useNodeFormPanel = () => {
 export const useTestRunFormPanel = () => {
   const panelManager = usePanelManager();
 
-  const open = () => {
-    panelManager.open(PanelType.TestRunFormPanel, 'docked-right');
+  const open = (props?: TestRunSidePanelProps) => {
+    panelManager.open(PanelType.TestRunFormPanel, 'docked-right', {
+      props,
+    });
   };
   const close = () => panelManager.close(PanelType.TestRunFormPanel);
 

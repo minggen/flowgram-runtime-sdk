@@ -317,6 +317,25 @@ createRuntimePlugin({
 })
 ```
 
+For the Java runtime debug server in this repository, start
+`wang.minggen.flowgram.runtime.server.RuntimeDevServer` from `flowgram-runtime-core/src/test/java`.
+It serves runtime APIs at `http://127.0.0.1:4000/api/runtime`.
+
+During frontend development, switch the demo to server mode with either URL parameters:
+
+```text
+http://localhost:3000?runtimeMode=server&runtimeServerDomain=127.0.0.1&runtimeServerPort=4000
+```
+
+or build-time public environment variables:
+
+```shell
+PUBLIC_RUNTIME_MODE=server \
+PUBLIC_RUNTIME_SERVER_DOMAIN=127.0.0.1 \
+PUBLIC_RUNTIME_SERVER_PORT=4000 \
+yarn dev
+```
+
 ## Design Philosophy and Advantages
 
 ### 1. Highly Modular
@@ -385,4 +404,3 @@ i18n: {
   }
 }
 ```
-

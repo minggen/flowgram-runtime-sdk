@@ -40,6 +40,7 @@ public final class RuntimeConstants {
   public static final String API_RUNTIME_RUN = "/api/runtime/run";
   public static final String API_RUNTIME_CONTEXT = "/api/runtime";
   public static final String API_ENDPOINT_RUN = "/run";
+  public static final String API_ENDPOINT_NODE_RUN = "/node/run";
   public static final String API_ENDPOINT_RESULT = "/result";
   public static final String API_ENDPOINT_CANVAS_STATE = "/canvas-state";
   public static final String API_ENDPOINT_LOGS = "/logs";

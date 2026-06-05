@@ -1,5 +1,6 @@
 package wang.minggen.flowgram.runtime.server;
 
+import wang.minggen.flowgram.runtime.api.NodeRunInput;
 import wang.minggen.flowgram.runtime.api.TaskRunInput;
 import wang.minggen.flowgram.runtime.api.WorkflowRuntime;
 import wang.minggen.flowgram.runtime.core.RuntimeConstants;
@@ -54,11 +55,28 @@ public class RuntimeDebugHttpServer {
           return;
         }
         Map<String, Object> request = readMap(exchange.getRequestBody());
-        WorkflowSchema schema = mapper.convertValue(request.get("schema"), WorkflowSchema.class);
+        WorkflowSchema schema = readSchema(request.get("schema"));
         Map<String, Object> inputs = mapper.convertValue(
             request.get("inputs"), new TypeReference<Map<String, Object>>() {
             });
         String taskID = runtime.run(new TaskRunInput(schema, inputs));
+        Map<String, Object> response = new LinkedHashMap<String, Object>();
+        response.put("taskID", taskID);
+        write(exchange, response);
+      }
+    });
+    server.createContext(path(RuntimeConstants.API_ENDPOINT_NODE_RUN), new HttpHandler() {
+      @Override
+      public void handle(HttpExchange exchange) throws IOException {
+        if (!require(exchange, RuntimeConstants.HTTP_POST)) {
+          return;
+        }
+        Map<String, Object> request = readMap(exchange.getRequestBody());
+        WorkflowSchema schema = readSchema(request.get("schema"));
+        Map<String, Object> inputs = mapper.convertValue(
+            request.get("inputs"), new TypeReference<Map<String, Object>>() {
+            });
+        String taskID = runtime.runNode(new NodeRunInput(schema, String.valueOf(request.get("nodeID")), inputs));
         Map<String, Object> response = new LinkedHashMap<String, Object>();
         response.put("taskID", taskID);
         write(exchange, response);
@@ -120,7 +138,7 @@ public class RuntimeDebugHttpServer {
           return;
         }
         Map<String, Object> request = readMap(exchange.getRequestBody());
-        WorkflowSchema schema = mapper.convertValue(request.get("schema"), WorkflowSchema.class);
+        WorkflowSchema schema = readSchema(request.get("schema"));
         ValidationResult validation = runtime.validate(schema);
         write(exchange, validation);
       }
@@ -170,6 +188,13 @@ public class RuntimeDebugHttpServer {
     } finally {
       input.close();
     }
+  }
+
+  private WorkflowSchema readSchema(Object schema) throws IOException {
+    if (schema instanceof String) {
+      return mapper.readValue(String.valueOf(schema), WorkflowSchema.class);
+    }
+    return mapper.convertValue(schema, WorkflowSchema.class);
   }
 
   private Map<String, String> query(HttpExchange exchange) throws IOException {

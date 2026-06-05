@@ -317,6 +317,26 @@ createRuntimePlugin({
 })
 ```
 
+如果使用本仓库的 Java 运行时调试服务，可以启动
+`flowgram-runtime-core/src/test/java` 下的
+`wang.minggen.flowgram.runtime.server.RuntimeDevServer`。
+它会在 `http://127.0.0.1:4000/api/runtime` 提供运行时接口。
+
+前端开发时，可以通过 URL 参数切到 server mode：
+
+```text
+http://localhost:3000?runtimeMode=server&runtimeServerDomain=127.0.0.1&runtimeServerPort=4000
+```
+
+也可以通过构建期 public 环境变量切换：
+
+```shell
+PUBLIC_RUNTIME_MODE=server \
+PUBLIC_RUNTIME_SERVER_DOMAIN=127.0.0.1 \
+PUBLIC_RUNTIME_SERVER_PORT=4000 \
+yarn dev
+```
+
 ## 设计理念与架构优势
 
 ### 1. 高度模块化
@@ -385,4 +405,3 @@ i18n: {
   }
 }
 ```
-

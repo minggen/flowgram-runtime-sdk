@@ -5,9 +5,13 @@
 
 import { Field } from '@flowgram.ai/free-layout-editor';
 import {
+  IFlowRefValue,
   IFlowTemplateValue,
+  IFlowValue,
+  InputsValues,
   JsonEditorWithVariables,
   PromptEditorWithVariables,
+  VariableSelector,
 } from '@flowgram.ai/form-materials';
 import { Select } from '@douyinfe/semi-ui';
 
@@ -26,6 +30,14 @@ const BODY_TYPE_OPTIONS = [
   {
     label: 'Raw Text',
     value: 'raw-text',
+  },
+  {
+    label: 'Form Data',
+    value: 'form-data',
+  },
+  {
+    label: 'x-www-form-urlencoded',
+    value: 'x-www-form-urlencoded',
   },
 ];
 
@@ -65,6 +77,32 @@ export function Body() {
             )}
           </Field>
         );
+      case 'form-data':
+        return (
+          <Field<Record<string, IFlowValue | undefined> | undefined> name="body.formDataValues">
+            {({ field }) => (
+              <InputsValues
+                value={field.value}
+                onChange={(value) => field.onChange(value)}
+                readonly={readonly}
+              />
+            )}
+          </Field>
+        );
+      case 'x-www-form-urlencoded':
+        return (
+          <Field<
+            Record<string, IFlowValue | undefined> | undefined
+          > name="body.xWwwFormUrlencodedValues">
+            {({ field }) => (
+              <InputsValues
+                value={field.value}
+                onChange={(value) => field.onChange(value)}
+                readonly={readonly}
+              />
+            )}
+          </Field>
+        );
       default:
         return null;
     }
@@ -85,7 +123,45 @@ export function Body() {
               size="small"
               optionList={BODY_TYPE_OPTIONS}
             />
-            {renderBodyEditor(field.value)}
+            <Field<{ mode?: 'fields' | 'ref'; ref?: IFlowRefValue } | undefined> name="body.source">
+              {({ field: sourceField }) => {
+                const mode = sourceField.value?.mode || 'fields';
+                return (
+                  <>
+                    <Select
+                      value={mode}
+                      onChange={(value) =>
+                        sourceField.onChange({
+                          ...sourceField.value,
+                          mode: value as 'fields' | 'ref',
+                        })
+                      }
+                      style={{ width: '100%', marginBottom: 10 }}
+                      disabled={readonly || field.value === 'none'}
+                      size="small"
+                    >
+                      <Select.Option value="fields">By fields</Select.Option>
+                      <Select.Option value="ref">Object ref</Select.Option>
+                    </Select>
+                    {mode === 'ref' && field.value !== 'none' ? (
+                      <Field<IFlowRefValue | undefined> name="body.source.ref">
+                        {({ field: refField }) => (
+                          <VariableSelector
+                            value={refField.value?.content}
+                            onChange={(content) => refField.onChange({ type: 'ref', content })}
+                            readonly={readonly}
+                            includeSchema={{ type: 'object' }}
+                            style={{ width: '100%' }}
+                          />
+                        )}
+                      </Field>
+                    ) : (
+                      renderBodyEditor(field.value)
+                    )}
+                  </>
+                );
+              }}
+            </Field>
           </FormItem>
         </div>
       )}

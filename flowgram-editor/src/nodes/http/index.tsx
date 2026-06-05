@@ -35,9 +35,18 @@ export const HTTPNodeRegistry: FlowNodeRegistry = {
         },
         body: {
           bodyType: 'JSON',
+          source: {
+            mode: 'fields',
+          },
+        },
+        headersSource: {
+          mode: 'fields',
         },
         headers: {},
         params: {},
+        paramsSource: {
+          mode: 'fields',
+        },
         outputs: {
           type: 'object',
           properties: {

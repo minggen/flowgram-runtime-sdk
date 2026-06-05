@@ -6,6 +6,7 @@ import wang.minggen.flowgram.runtime.expression.ExpressionService;
 import wang.minggen.flowgram.runtime.node.ExecutionContext;
 import wang.minggen.flowgram.runtime.node.ExecutionResult;
 import wang.minggen.flowgram.runtime.node.NodeExecutor;
+import wang.minggen.flowgram.runtime.schema.FlowGramNodeDataAdapter;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -28,17 +29,37 @@ public class CodeNodeExecutor implements NodeExecutor {
 
   @Override
   public ExecutionResult execute(ExecutionContext context) {
-    String script = String.valueOf(context.getNodeData().get(RuntimeConstants.DATA_SCRIPT));
+    String script = script(context.getNodeData());
     String outputKey = String.valueOf(context.getNodeData().containsKey(RuntimeConstants.DATA_OUTPUT_KEY)
         ? context.getNodeData().get(RuntimeConstants.DATA_OUTPUT_KEY)
         : RuntimeConstants.DEFAULT_CODE_OUTPUT_KEY);
-    Object value = service(context).evaluate(script, new ExpressionContext(context.getInputs(), context.getState()));
+    Map<String, Object> scriptInputs = new LinkedHashMap<String, Object>(context.getInputs());
+    scriptInputs.putAll(FlowGramNodeDataAdapter.resolveInputsValues(context.getNodeData().get("inputsValues"),
+        context.getInputs(), context.getState(), service(context)));
+    Object value = service(context).evaluate(script, new ExpressionContext(scriptInputs, context.getState()));
     Map<String, Object> outputs = new LinkedHashMap<String, Object>(context.getInputs());
-    outputs.put(outputKey, value);
+    if (value instanceof Map) {
+      for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
+        outputs.put(String.valueOf(entry.getKey()), entry.getValue());
+      }
+    } else {
+      outputs.put(outputKey, value);
+    }
     if (context.getState() != null) {
-      context.getState().setVariable(context.getNodeID(), outputKey, value, null, null);
+      for (Map.Entry<String, Object> entry : outputs.entrySet()) {
+        context.getState().setVariable(context.getNodeID(), entry.getKey(), entry.getValue(), null, null);
+      }
     }
     return new ExecutionResult(outputs);
+  }
+
+  private String script(Map<String, Object> data) {
+    Object configuredScript = data.get(RuntimeConstants.DATA_SCRIPT);
+    if (configuredScript instanceof Map) {
+      Object content = ((Map<?, ?>) configuredScript).get("content");
+      return content == null ? "" : String.valueOf(content);
+    }
+    return configuredScript == null ? "" : String.valueOf(configuredScript);
   }
 
   private ExpressionService service(ExecutionContext context) {

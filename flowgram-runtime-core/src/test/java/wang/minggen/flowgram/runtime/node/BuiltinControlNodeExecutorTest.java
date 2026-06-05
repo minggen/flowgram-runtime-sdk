@@ -159,6 +159,54 @@ class BuiltinControlNodeExecutorTest {
     }
   }
 
+  @Test
+  void conditionNodeRoutesFlowGramBranchesWithAndOrLogic() throws Exception {
+    WorkflowRuntime runtime = WorkflowRuntime.builder().build();
+    try {
+      Map<String, Object> conditionData = new LinkedHashMap<String, Object>();
+      conditionData.put("branch", Arrays.asList(
+          branch("passed", "and",
+              condition("input", "score", "gte", constant(60)),
+              condition("input", "enabled", "eq", constant(true))),
+          branch("review", "or",
+              condition("input", "score", "gte", constant(50)),
+              condition("input", "vip", "eq", constant(true)))
+      ));
+
+      WorkflowSchema schema = new WorkflowSchema();
+      schema.setNodes(Arrays.asList(
+          node("start_0", "start", null),
+          node("condition_0", "condition", conditionData),
+          node("assign_passed", "assign", singletonAssignments("status", "passed")),
+          node("assign_review", "assign", singletonAssignments("status", "review")),
+          node("assign_else", "assign", singletonAssignments("status", "failed")),
+          node("end_0", "end", null)
+      ));
+      schema.setEdges(Arrays.asList(
+          edge("start_0", "condition_0"),
+          edge("condition_0", "assign_passed", "passed"),
+          edge("condition_0", "assign_review", "review"),
+          edge("condition_0", "assign_else", "else"),
+          edge("assign_passed", "end_0"),
+          edge("assign_review", "end_0"),
+          edge("assign_else", "end_0")
+      ));
+
+      Map<String, Object> inputs = new LinkedHashMap<String, Object>();
+      inputs.put("score", 55);
+      inputs.put("enabled", false);
+      inputs.put("vip", false);
+
+      String taskID = runtime.run(new TaskRunInput(schema, inputs));
+      Map<String, Object> outputs = runtime.awaitResult(taskID, 1000L);
+
+      assertThat(outputs).containsEntry("status", "review");
+      assertThat(runtime.report(taskID, 0L, 0L).getReports().get("condition_0")).isNotNull();
+    } finally {
+      runtime.shutdown();
+    }
+  }
+
   private WorkflowSchema schema(WorkflowNodeSchema middle) {
     WorkflowNodeSchema start = node("start_0", "start", null);
     WorkflowNodeSchema end = node("end_0", "end", null);
@@ -186,5 +234,46 @@ class BuiltinControlNodeExecutorTest {
     node.setType(type);
     node.setData(data);
     return node;
+  }
+
+  private Map<String, Object> singletonAssignments(String key, Object value) {
+    Map<String, Object> assignments = new LinkedHashMap<String, Object>();
+    assignments.put(key, value);
+    Map<String, Object> data = new LinkedHashMap<String, Object>();
+    data.put("assignments", assignments);
+    return data;
+  }
+
+  private Map<String, Object> branch(String key, String logic, Map<String, Object>... conditions) {
+    Map<String, Object> branch = new LinkedHashMap<String, Object>();
+    branch.put("key", key);
+    branch.put("logic", logic);
+    branch.put("conditions", Arrays.asList(conditions));
+    return branch;
+  }
+
+  private Map<String, Object> condition(String nodeID, String key, String operator, Map<String, Object> right) {
+    Map<String, Object> value = new LinkedHashMap<String, Object>();
+    value.put("left", ref(nodeID, key));
+    value.put("operator", operator);
+    value.put("right", right);
+    Map<String, Object> condition = new LinkedHashMap<String, Object>();
+    condition.put("key", "condition_" + key + "_" + operator);
+    condition.put("value", value);
+    return condition;
+  }
+
+  private Map<String, Object> ref(String nodeID, String key) {
+    Map<String, Object> ref = new LinkedHashMap<String, Object>();
+    ref.put("type", "ref");
+    ref.put("content", Arrays.asList(nodeID, key));
+    return ref;
+  }
+
+  private Map<String, Object> constant(Object value) {
+    Map<String, Object> constant = new LinkedHashMap<String, Object>();
+    constant.put("type", "constant");
+    constant.put("content", value);
+    return constant;
   }
 }

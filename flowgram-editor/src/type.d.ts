@@ -7,3 +7,12 @@ declare module '*.svg'
 declare module '*.png'
 declare module '*.jpg'
 declare module '*.module.less'
+
+interface ImportMeta {
+  env?: {
+    PUBLIC_RUNTIME_MODE?: 'browser' | 'server';
+    PUBLIC_RUNTIME_SERVER_DOMAIN?: string;
+    PUBLIC_RUNTIME_SERVER_PORT?: string;
+    PUBLIC_RUNTIME_SERVER_PROTOCOL?: string;
+  };
+}

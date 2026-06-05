@@ -25,7 +25,7 @@ import {
 import { injectable } from '@flowgram.ai/free-layout-editor';
 
 import { ServerConfig } from '../../type';
-import type { ServerError } from './type';
+import type { NodeRunInput, NodeRunOutput, ServerEnvelope, ServerError } from './type';
 import { DEFAULT_SERVER_CONFIG } from './constant';
 
 @injectable()
@@ -39,7 +39,7 @@ export class WorkflowRuntimeServerClient implements IRuntimeClient {
   }
 
   public async [FlowGramAPIName.TaskRun](input: TaskRunInput): Promise<TaskRunOutput | undefined> {
-    return this.request<TaskRunOutput>(TaskRunDefine.path, TaskRunDefine.method, {
+    return this.request<TaskRunOutput>('/runtime/run', TaskRunDefine.method, {
       body: input,
       errorMessage: 'TaskRun failed',
     });
@@ -48,7 +48,7 @@ export class WorkflowRuntimeServerClient implements IRuntimeClient {
   public async [FlowGramAPIName.TaskReport](
     input: TaskReportInput
   ): Promise<TaskReportOutput | undefined> {
-    return this.request<TaskReportOutput>(TaskReportDefine.path, TaskReportDefine.method, {
+    return this.request<TaskReportOutput>('/runtime/report', TaskReportDefine.method, {
       queryParams: { taskID: input.taskID },
       errorMessage: 'TaskReport failed',
     });
@@ -57,16 +57,15 @@ export class WorkflowRuntimeServerClient implements IRuntimeClient {
   public async [FlowGramAPIName.TaskResult](
     input: TaskResultInput
   ): Promise<TaskResultOutput | undefined> {
-    return this.request<TaskResultOutput>(TaskResultDefine.path, TaskResultDefine.method, {
+    return this.request<TaskResultOutput>('/runtime/result', TaskResultDefine.method, {
       queryParams: { taskID: input.taskID },
       errorMessage: 'TaskResult failed',
-      fallbackValue: { success: false },
     });
   }
 
   public async [FlowGramAPIName.TaskCancel](input: TaskCancelInput): Promise<TaskCancelOutput> {
     const result = await this.request<TaskCancelOutput>(
-      TaskCancelDefine.path,
+      '/runtime/cancel',
       TaskCancelDefine.method,
       {
         body: input,
@@ -80,9 +79,16 @@ export class WorkflowRuntimeServerClient implements IRuntimeClient {
   public async [FlowGramAPIName.TaskValidate](
     input: TaskValidateInput
   ): Promise<TaskValidateOutput | undefined> {
-    return this.request<TaskValidateOutput>(TaskValidateDefine.path, TaskValidateDefine.method, {
+    return this.request<TaskValidateOutput>('/runtime/validate', TaskValidateDefine.method, {
       body: input,
       errorMessage: 'TaskValidate failed',
+    });
+  }
+
+  public async NodeRun(input: NodeRunInput): Promise<NodeRunOutput | undefined> {
+    return this.request<NodeRunOutput>('/runtime/node/run', 'POST', {
+      body: input,
+      errorMessage: 'NodeRun failed',
     });
   }
 
@@ -112,7 +118,15 @@ export class WorkflowRuntimeServerClient implements IRuntimeClient {
       }
 
       const response = await fetch(url, requestOptions);
-      const output: T | ServerError = await response.json();
+      const output: T | ServerEnvelope<T> | ServerError = await response.json();
+
+      if (this.isEnvelope(output)) {
+        if (!output.success) {
+          console.error(options.errorMessage, output);
+          return options.fallbackValue;
+        }
+        return output.data;
+      }
 
       if (this.isError(output)) {
         console.error(options.errorMessage, output);
@@ -139,6 +153,10 @@ export class WorkflowRuntimeServerClient implements IRuntimeClient {
 
   private isError(output: unknown | undefined): output is ServerError {
     return !!output && (output as ServerError).code !== undefined;
+  }
+
+  private isEnvelope<T>(output: unknown | undefined): output is ServerEnvelope<T> {
+    return !!output && typeof (output as ServerEnvelope<T>).success === 'boolean';
   }
 
   private getURL(path: string): string {

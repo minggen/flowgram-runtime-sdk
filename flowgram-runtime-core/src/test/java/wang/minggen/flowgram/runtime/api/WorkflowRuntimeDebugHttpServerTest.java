@@ -90,6 +90,32 @@ class WorkflowRuntimeDebugHttpServerTest {
   }
 
   @Test
+  void debugHttpServerRunsSingleNodeAndReturnsFlowGramReportShape() throws Exception {
+    WorkflowRuntime runtime = WorkflowRuntime.builder()
+        .debugServerEnabled(true)
+        .debugServerPort(0)
+        .registerExecutor(new EchoExecutor())
+        .build();
+    try {
+      DebugServerInfo info = runtime.serverInfo();
+
+      Map<String, Object> body = new LinkedHashMap<String, Object>();
+      body.put("schema", schema("echo_0", "echo"));
+      body.put("nodeID", "echo_0");
+      body.put("inputs", singleton("name", "Ada"));
+      Map<String, Object> runResponse = data(post(info.getPort(), "/api/runtime/node/run", body));
+      String taskID = String.valueOf(runResponse.get("taskID"));
+      assertThat(taskID).isNotBlank();
+
+      Map<String, Object> report = data(get(info.getPort(), "/api/runtime/report?taskID=" + taskID + "&sinceVersion=0&sinceSequence=0"));
+      assertThat(report).containsKeys("workflowStatus", "reports", "messages");
+      assertThat((Map<String, Object>) report.get("reports")).containsKey("echo_0");
+    } finally {
+      runtime.shutdown();
+    }
+  }
+
+  @Test
   void debugHttpServerSupportsConfiguredHostContextPathAndAwaitTimeout() throws Exception {
     WorkflowRuntime runtime = WorkflowRuntime.builder()
         .debugServerEnabled(true)
@@ -178,6 +204,16 @@ class WorkflowRuntimeDebugHttpServerTest {
     return schema;
   }
 
+  private WorkflowSchema schema(String middleId, String middleType) {
+    WorkflowNodeSchema start = node("start_0", "start");
+    WorkflowNodeSchema middle = node(middleId, middleType);
+    WorkflowNodeSchema end = node("end_0", "end");
+    WorkflowSchema schema = new WorkflowSchema();
+    schema.setNodes(Arrays.asList(start, middle, end));
+    schema.setEdges(Arrays.asList(edge("start_0", middleId), edge(middleId, "end_0")));
+    return schema;
+  }
+
   private WorkflowEdgeSchema edge(String source, String target) {
     WorkflowEdgeSchema edge = new WorkflowEdgeSchema();
     edge.setSourceNodeID(source);
@@ -202,6 +238,20 @@ class WorkflowRuntimeDebugHttpServerTest {
     public ExecutionResult execute(ExecutionContext context) throws Exception {
       Thread.sleep(5000L);
       return new ExecutionResult(new LinkedHashMap<String, Object>());
+    }
+  }
+
+  private static class EchoExecutor implements NodeExecutor {
+    @Override
+    public String type() {
+      return "echo";
+    }
+
+    @Override
+    public ExecutionResult execute(ExecutionContext context) {
+      Map<String, Object> outputs = new LinkedHashMap<String, Object>();
+      outputs.put("echo", context.getInputs().get("name"));
+      return new ExecutionResult(outputs);
     }
   }
 }

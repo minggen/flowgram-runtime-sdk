@@ -125,6 +125,50 @@ export class WorkflowRuntimeService {
     return this.taskID;
   }
 
+  public async nodeRun(nodeID: string, inputs: WorkflowInputs): Promise<string | undefined> {
+    if (this.taskID) {
+      await this.taskCancel();
+    }
+    const node = this.document.getAllNodes().find((item) => item.id === nodeID);
+    const isFormValid = await node?.form?.validate();
+    if (isFormValid === false) {
+      this.resultEmitter.fire({
+        errors: ['Form validation failed'],
+      });
+      return;
+    }
+    const schema = {
+      ...this.document.toJSON(),
+      globalVariable: this.getGlobalVariableSchema(),
+    };
+    this.reset();
+    let taskID: string | undefined;
+    try {
+      const output = await this.runtimeClient.NodeRun({
+        schema: JSON.stringify(schema),
+        nodeID,
+        inputs,
+      });
+      taskID = output?.taskID;
+    } catch (e) {
+      this.resultEmitter.fire({
+        errors: [(e as Error)?.message],
+      });
+      return;
+    }
+    if (!taskID) {
+      this.resultEmitter.fire({
+        errors: ['Node run failed'],
+      });
+      return;
+    }
+    this.taskID = taskID;
+    this.syncTaskReportIntervalID = setInterval(() => {
+      this.syncTaskReport();
+    }, SYNC_TASK_REPORT_INTERVAL);
+    return this.taskID;
+  }
+
   public async taskCancel(): Promise<void> {
     if (!this.taskID) {
       return;

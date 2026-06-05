@@ -22,6 +22,7 @@ import wang.minggen.flowgram.runtime.observability.ExecutionEvent;
 import wang.minggen.flowgram.runtime.observability.ExecutionLog;
 import wang.minggen.flowgram.runtime.observability.ExecutionTrace;
 import wang.minggen.flowgram.runtime.schema.WorkflowSchema;
+import wang.minggen.flowgram.runtime.schema.FlowGramNodeDataAdapter;
 import wang.minggen.flowgram.runtime.server.DebugServerConfig;
 import wang.minggen.flowgram.runtime.server.DebugServerInfo;
 import wang.minggen.flowgram.runtime.server.RuntimeDebugHttpServer;
@@ -99,7 +100,30 @@ public class WorkflowRuntime {
             }
           }
         }, executorService);
-    tasks.put(taskID, new WorkflowTask(taskID, processing, trace));
+    tasks.put(taskID, new WorkflowTask(taskID, processing, trace, input.getInputs()));
+    return taskID;
+  }
+
+  public String runNode(final NodeRunInput input) {
+    final String taskID = UUID.randomUUID().toString();
+    final ExecutionTrace trace = new ExecutionTrace();
+    trace.init(input.getSchema());
+    CompletableFuture<Map<String, Object>> processing =
+        CompletableFuture.supplyAsync(new java.util.function.Supplier<Map<String, Object>>() {
+          @Override
+          public Map<String, Object> get() {
+            ValidationResult validation = validator.validate(input.getSchema());
+            if (!validation.isValid()) {
+              throw new FlowRuntimeException(RuntimeErrorCode.SCHEMA_INVALID, validation.getErrors().toString());
+            }
+            try {
+              return executeNode(taskID, input, trace);
+            } catch (Exception exception) {
+              throw new CompletionException(exception);
+            }
+          }
+        }, executorService);
+    tasks.put(taskID, new WorkflowTask(taskID, processing, trace, input.getInputs()));
     return taskID;
   }
 
@@ -124,7 +148,27 @@ public class WorkflowRuntime {
   }
 
   public TaskReport report(String taskID, long sinceVersion, long sinceSequence) {
-    return new TaskReport(taskID, canvasState(taskID, sinceVersion), logs(taskID, sinceSequence), events(taskID, sinceSequence));
+    WorkflowTask task = tasks.get(taskID);
+    Map<String, Object> outputs = null;
+    Throwable error = null;
+    boolean done = false;
+    boolean cancelled = false;
+    if (task != null) {
+      done = task.getProcessing().isDone();
+      cancelled = task.getProcessing().isCancelled();
+      if (done && !cancelled) {
+        try {
+          outputs = task.getProcessing().get();
+        } catch (Exception exception) {
+          error = exception.getCause() == null ? exception : exception.getCause();
+        }
+      }
+    }
+    Map<String, Object> flowGramReport = task == null
+        ? new LinkedHashMap<String, Object>()
+        : task.getTrace().report(taskID, task.getInputs(), outputs, done, cancelled, error);
+    return new TaskReport(taskID, canvasState(taskID, sinceVersion), logs(taskID, sinceSequence),
+        events(taskID, sinceSequence), flowGramReport);
   }
 
   public boolean cancel(String taskID) {
@@ -199,12 +243,16 @@ public class WorkflowRuntime {
           current = new LinkedHashMap<String, Object>(result.getOutputs());
           Object selectedNextPort = current.remove(RuntimeConstants.NEXT_PORT_ID);
           nextPortID = selectedNextPort == null ? null : String.valueOf(selectedNextPort);
+          if (nextPortID == null) {
+            nextPortID = result.getBranch();
+          }
         } catch (Exception exception) {
           trace.nodeFailed(taskID, node.getId(), node.getType(), exception);
           throw exception;
         }
       }
-      trace.nodeSuccess(taskID, node.getId(), node.getType(), nodeInputs, current);
+      storeNodeOutputs(state, node.getId(), current);
+      trace.nodeSuccess(taskID, node.getId(), node.getType(), nodeInputs, current, nextPortID, node.getData());
       if (node.getNext().isEmpty()) {
         return current;
       }
@@ -212,6 +260,81 @@ public class WorkflowRuntime {
       node = nextNode == null ? node.getNext().get(0) : nextNode;
     }
     return current;
+  }
+
+  private Map<String, Object> executeNode(String taskID, NodeRunInput input, ExecutionTrace trace) throws Exception {
+    WorkflowDocument document = WorkflowDocument.from(input.getSchema());
+    WorkflowNode node = document.getNode(input.getNodeID());
+    if (node == null) {
+      throw new FlowRuntimeException(RuntimeErrorCode.NODE_NOT_FOUND, "Workflow node not found: " + input.getNodeID());
+    }
+    WorkflowState state = new WorkflowState();
+    state.init(input.getSchema());
+    Map<String, Object> current = input.getInputs() == null
+        ? new LinkedHashMap<String, Object>()
+        : new LinkedHashMap<String, Object>(input.getInputs());
+    trace.nodeStart(taskID, node.getId(), node.getType());
+    Map<String, Object> nodeInputs = new LinkedHashMap<String, Object>(current);
+    try {
+      if (RuntimeConstants.NODE_START.equals(node.getType())) {
+        current = defaultsFromOutputs(node.getData(), current);
+      } else if (RuntimeConstants.NODE_END.equals(node.getType())) {
+        current = FlowGramNodeDataAdapter.resolveInputsValues(node.getData().get("inputsValues"), current, state,
+            expressionService);
+      } else {
+        NodeExecutor executor = executors.get(node.getType());
+        if (executor == null) {
+          throw new FlowRuntimeException(RuntimeErrorCode.NODE_EXECUTOR_NOT_FOUND,
+              "No executor found for node type: " + node.getType());
+        }
+        ExecutionResult result = executor.execute(ExecutionContext.builder()
+            .taskID(taskID)
+            .nodeID(node.getId())
+            .nodeType(node.getType())
+            .nodeData(node.getData())
+            .inputs(current)
+            .state(state)
+            .expressionService(expressionService)
+            .build());
+        current = new LinkedHashMap<String, Object>(result.getOutputs());
+        current.remove(RuntimeConstants.NEXT_PORT_ID);
+        trace.nodeSuccess(taskID, node.getId(), node.getType(), nodeInputs, current, result.getBranch(), node.getData());
+        storeNodeOutputs(state, node.getId(), current);
+        return current;
+      }
+      trace.nodeSuccess(taskID, node.getId(), node.getType(), nodeInputs, current, null, node.getData());
+      storeNodeOutputs(state, node.getId(), current);
+      return current;
+    } catch (Exception exception) {
+      trace.nodeFailed(taskID, node.getId(), node.getType(), exception);
+      throw exception;
+    }
+  }
+
+  private void storeNodeOutputs(WorkflowState state, String nodeID, Map<String, Object> outputs) {
+    if (state == null || outputs == null) {
+      return;
+    }
+    for (Map.Entry<String, Object> entry : outputs.entrySet()) {
+      state.setVariable(nodeID, entry.getKey(), entry.getValue(), null, null);
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  private Map<String, Object> defaultsFromOutputs(Map<String, Object> nodeData, Map<String, Object> fallback) {
+    Map<String, Object> outputs = new LinkedHashMap<String, Object>(fallback);
+    Object schema = FlowGramNodeDataAdapter.read(nodeData, "outputs.properties");
+    if (schema instanceof Map) {
+      for (Map.Entry<?, ?> entry : ((Map<?, ?>) schema).entrySet()) {
+        if (!outputs.containsKey(String.valueOf(entry.getKey())) && entry.getValue() instanceof Map) {
+          Object defaultValue = ((Map<String, Object>) entry.getValue()).get("default");
+          if (defaultValue != null) {
+            outputs.put(String.valueOf(entry.getKey()), defaultValue);
+          }
+        }
+      }
+    }
+    return outputs;
   }
 
   public static class Builder {

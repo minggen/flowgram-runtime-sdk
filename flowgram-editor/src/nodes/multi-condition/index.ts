@@ -9,10 +9,9 @@
  */
 import { nanoid } from 'nanoid';
 
-import { FlowNodeRegistry } from '../../typings';
 import { WorkflowNodeType } from '../constants';
+import { FlowNodeRegistry } from '../../typings';
 import iconCondition from '../../assets/icon-condition.svg';
-
 import { formMeta } from './form-meta';
 
 let index = 0;
@@ -42,6 +41,7 @@ export const MultiConditionNodeRegistry: FlowNodeRegistry = {
         title: `multi_condition_${++index}`,
         branch: [
           {
+            key: `branch_${nanoid(5)}`,
             logic: 'and',
             conditions: [
               {

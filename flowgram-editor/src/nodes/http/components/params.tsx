@@ -3,37 +3,8 @@
  * SPDX-License-Identifier: MIT
  */
 
-import { Field } from '@flowgram.ai/free-layout-editor';
-import { DisplayInputsValues, IFlowValue, InputsValues } from '@flowgram.ai/form-materials';
-
-import { useIsSidebar, useNodeRenderContext } from '../../../hooks';
-import { FormItem } from '../../../form-components';
+import { ObjectSourceInput } from './object-source-input';
 
 export function Params() {
-  const { readonly } = useNodeRenderContext();
-  const isSidebar = useIsSidebar();
-
-  if (!isSidebar) {
-    return (
-      <FormItem name="params" type="object" vertical>
-        <Field<Record<string, IFlowValue | undefined> | undefined> name="paramsValues">
-          {({ field }) => <DisplayInputsValues value={field.value} />}
-        </Field>
-      </FormItem>
-    );
-  }
-
-  return (
-    <FormItem name="params" type="object" vertical>
-      <Field<Record<string, IFlowValue | undefined> | undefined> name="paramsValues">
-        {({ field }) => (
-          <InputsValues
-            value={field.value}
-            onChange={(value) => field.onChange(value)}
-            readonly={readonly}
-          />
-        )}
-      </Field>
-    </FormItem>
-  );
+  return <ObjectSourceInput label="params" sourceName="paramsSource" valuesName="paramsValues" />;
 }

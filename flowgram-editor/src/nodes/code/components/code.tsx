@@ -20,6 +20,9 @@ export function Code() {
   return (
     <>
       <Divider />
+      <div style={{ fontSize: 12, color: 'var(--semi-color-text-2)', marginBottom: 6 }}>
+        MagicScript
+      </div>
       <Field<string> name="script.content">
         {({ field }) => (
           <TypeScriptCodeEditor

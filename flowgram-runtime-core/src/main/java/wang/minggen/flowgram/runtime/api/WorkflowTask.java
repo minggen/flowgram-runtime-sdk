@@ -11,10 +11,13 @@ class WorkflowTask {
   private final String id;
   private final CompletableFuture<Map<String, Object>> processing;
   private final ExecutionTrace trace;
+  private final Map<String, Object> inputs;
 
-  WorkflowTask(String id, CompletableFuture<Map<String, Object>> processing, ExecutionTrace trace) {
+  WorkflowTask(String id, CompletableFuture<Map<String, Object>> processing, ExecutionTrace trace,
+               Map<String, Object> inputs) {
     this.id = id;
     this.processing = processing;
     this.trace = trace;
+    this.inputs = inputs;
   }
 }

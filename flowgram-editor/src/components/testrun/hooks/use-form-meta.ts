@@ -16,7 +16,7 @@ const DEFAULT_DECLARE: IJsonSchema = {
   properties: {},
 };
 
-export const useFormMeta = (): TestRunFormMetaItem[] => {
+export const useFormMeta = (nodeID?: string): TestRunFormMetaItem[] => {
   const document = useService(WorkflowDocument);
 
   const startNode = useMemo(
@@ -24,7 +24,15 @@ export const useFormMeta = (): TestRunFormMetaItem[] => {
     [document]
   );
 
-  const workflowInputs = startNode?.form?.getValueIn<IJsonSchema>('outputs') || DEFAULT_DECLARE;
+  const runNode = useMemo(
+    () => (nodeID ? document.getAllNodes().find((node) => node.id === nodeID) : undefined),
+    [document, nodeID]
+  );
+
+  const workflowInputs =
+    runNode?.form?.getValueIn<IJsonSchema>('inputs') ||
+    startNode?.form?.getValueIn<IJsonSchema>('outputs') ||
+    DEFAULT_DECLARE;
 
   // Add state for form values
   const formMeta = useMemo(() => {

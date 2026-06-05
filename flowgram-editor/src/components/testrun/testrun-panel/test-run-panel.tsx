@@ -20,9 +20,17 @@ import { IconCancel } from '../../../assets/icon-cancel';
 
 import styles from './index.module.less';
 
-export interface TestRunSidePanelProps {}
+export interface TestRunSidePanelProps {
+  mode?: 'workflow' | 'node';
+  nodeID?: string;
+  title?: string;
+}
 
-export const TestRunSidePanel: FC<TestRunSidePanelProps> = () => {
+export const TestRunSidePanel: FC<TestRunSidePanelProps> = ({
+  mode = 'workflow',
+  nodeID,
+  title,
+}) => {
   const runtimeService = useService(WorkflowRuntimeService);
   const { close: closePanel } = useTestRunFormPanel();
   const [isRunning, setRunning] = useState(false);
@@ -54,7 +62,10 @@ export const TestRunSidePanel: FC<TestRunSidePanelProps> = () => {
     }
     setResult(undefined);
     setErrors(undefined);
-    const taskID = await runtimeService.taskRun(values);
+    const taskID =
+      mode === 'node' && nodeID
+        ? await runtimeService.nodeRun(nodeID, values)
+        : await runtimeService.taskRun(values);
     if (taskID) {
       setRunning(true);
     }
@@ -86,9 +97,9 @@ export const TestRunSidePanel: FC<TestRunSidePanelProps> = () => {
         />
       </div>
       {inputJSONMode ? (
-        <TestRunJsonInput values={values} setValues={setValues} />
+        <TestRunJsonInput values={values} setValues={setValues} nodeID={nodeID} />
       ) : (
-        <TestRunForm values={values} setValues={setValues} />
+        <TestRunForm values={values} setValues={setValues} nodeID={nodeID} />
       )}
       {errors?.map((e) => (
         <div className={styles.error} key={e}>
@@ -109,7 +120,7 @@ export const TestRunSidePanel: FC<TestRunSidePanelProps> = () => {
         [styles.default]: !isRunning,
       })}
     >
-      {isRunning ? 'Cancel' : 'Test Run'}
+      {isRunning ? 'Cancel' : mode === 'node' ? 'Run Node' : 'Test Run'}
     </Button>
   );
 
@@ -136,7 +147,9 @@ export const TestRunSidePanel: FC<TestRunSidePanelProps> = () => {
   return (
     <div className={styles['testrun-panel-container']}>
       <div className={styles['testrun-panel-header']}>
-        <div className={styles['testrun-panel-title']}>Test Run</div>
+        <div className={styles['testrun-panel-title']}>
+          {mode === 'node' ? title || 'Run Node' : 'Test Run'}
+        </div>
         <Button
           className={styles['testrun-panel-title']}
           type="tertiary"

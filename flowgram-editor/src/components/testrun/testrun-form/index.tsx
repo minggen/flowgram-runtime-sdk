@@ -19,10 +19,11 @@ import styles from './index.module.less';
 interface TestRunFormProps {
   values: Record<string, unknown>;
   setValues: (values: Record<string, unknown>) => void;
+  nodeID?: string;
 }
 
-export const TestRunForm: FC<TestRunFormProps> = ({ values, setValues }) => {
-  const formMeta = useFormMeta();
+export const TestRunForm: FC<TestRunFormProps> = ({ values, setValues, nodeID }) => {
+  const formMeta = useFormMeta(nodeID);
 
   const fields = useFields({
     formMeta,
@@ -96,7 +97,7 @@ export const TestRunForm: FC<TestRunFormProps> = ({ values, setValues }) => {
       <div className={styles.formContainer}>
         <div className={styles.emptyState}>
           <div className={styles.emptyText}>Empty</div>
-          <div className={styles.emptyText}>No inputs found in start node</div>
+          <div className={styles.emptyText}>No inputs found</div>
         </div>
       </div>
     );

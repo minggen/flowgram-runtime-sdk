@@ -3,9 +3,10 @@
  * SPDX-License-Identifier: MIT
  */
 
-/* eslint-disable no-console */
 import { FlowGramAPIName, IRuntimeClient } from '@flowgram.ai/runtime-interface';
 import { injectable } from '@flowgram.ai/free-layout-editor';
+
+import type { NodeRunInput, NodeRunOutput } from '../server-client/type';
 
 @injectable()
 export class WorkflowRuntimeBrowserClient implements IRuntimeClient {
@@ -42,5 +43,10 @@ export class WorkflowRuntimeBrowserClient implements IRuntimeClient {
   ) => {
     const { TaskValidateAPI } = await import('@flowgram.ai/runtime-js'); // Load on demand - 按需加载
     return TaskValidateAPI(input);
+  };
+
+  public NodeRun = async (_input: NodeRunInput): Promise<NodeRunOutput | undefined> => {
+    console.warn('NodeRun is only supported in server runtime mode.');
+    return undefined;
   };
 }

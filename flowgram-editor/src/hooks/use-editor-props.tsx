@@ -38,6 +38,30 @@ import { WorkflowNodeType } from '../nodes';
 import { SelectorBoxPopover } from '../components/selector-box-popover';
 import { BaseNode, CommentRender, GroupNodeRender, LineAddButton, NodePanel } from '../components';
 
+const runtimePluginOptions = () => {
+  const params = new URLSearchParams(window.location.search);
+  const mode = params.get('runtimeMode') || import.meta.env?.PUBLIC_RUNTIME_MODE;
+  if (mode === 'server') {
+    return createRuntimePlugin({
+      mode: 'server',
+      serverConfig: {
+        domain:
+          params.get('runtimeServerDomain') ||
+          import.meta.env?.PUBLIC_RUNTIME_SERVER_DOMAIN ||
+          '127.0.0.1',
+        port: Number(
+          params.get('runtimeServerPort') || import.meta.env?.PUBLIC_RUNTIME_SERVER_PORT || 4000
+        ),
+        protocol:
+          params.get('runtimeServerProtocol') ||
+          import.meta.env?.PUBLIC_RUNTIME_SERVER_PROTOCOL ||
+          'http',
+      },
+    });
+  }
+  return createRuntimePlugin({ mode: 'browser' });
+};
+
 export function useEditorProps(
   initialData: FlowDocumentJSON,
   nodeRegistries: FlowNodeRegistry[]
@@ -374,15 +398,7 @@ export function useEditorProps(
          * ⚠️ Browser mode is for demo only; for production, please deploy the server-side runtime
          * https://flowgram.ai/guide/runtime/introduction.html
          */
-        createRuntimePlugin({
-          mode: 'browser', // browser mode is for demo only!
-          // mode: 'server',
-          // serverConfig: {
-          //   domain: 'localhost',
-          //   port: 4000,
-          //   protocol: 'http',
-          // },
-        }),
+        runtimePluginOptions(),
 
         /**
          * Variable panel plugin

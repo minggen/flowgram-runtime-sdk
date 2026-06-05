@@ -5,7 +5,12 @@
 
 import { IFlowConstantRefValue } from '@flowgram.ai/runtime-interface';
 import { FlowNodeJSON } from '@flowgram.ai/free-layout-editor';
-import { IFlowTemplateValue, IJsonSchema } from '@flowgram.ai/form-materials';
+import { IFlowRefValue, IFlowTemplateValue, IJsonSchema } from '@flowgram.ai/form-materials';
+
+interface HTTPObjectSource {
+  mode: 'fields' | 'ref';
+  ref?: IFlowRefValue;
+}
 
 export interface HTTPNodeJSON extends FlowNodeJSON {
   data: {
@@ -15,12 +20,15 @@ export interface HTTPNodeJSON extends FlowNodeJSON {
       method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | 'HEAD';
       url: IFlowTemplateValue;
     };
+    headersSource?: HTTPObjectSource;
     headers: IJsonSchema<'object'>;
     headersValues: Record<string, IFlowConstantRefValue>;
+    paramsSource?: HTTPObjectSource;
     params: IJsonSchema<'object'>;
     paramsValues: Record<string, IFlowConstantRefValue>;
     body: {
       bodyType: 'none' | 'form-data' | 'x-www-form-urlencoded' | 'raw-text' | 'JSON';
+      source?: HTTPObjectSource;
       json?: IFlowTemplateValue;
       formData?: IJsonSchema<'object'>;
       formDataValues?: Record<string, IFlowConstantRefValue>;
