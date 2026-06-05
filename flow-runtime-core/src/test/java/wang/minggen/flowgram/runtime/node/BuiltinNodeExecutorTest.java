@@ -1,0 +1,113 @@
+package wang.minggen.flowgram.runtime.node;
+
+import wang.minggen.flowgram.runtime.api.TaskRunInput;
+import wang.minggen.flowgram.runtime.api.WorkflowRuntime;
+import wang.minggen.flowgram.runtime.schema.WorkflowEdgeSchema;
+import wang.minggen.flowgram.runtime.schema.WorkflowNodeSchema;
+import wang.minggen.flowgram.runtime.schema.WorkflowSchema;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.Test;
+
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class BuiltinNodeExecutorTest {
+
+  @Test
+  void llmNodeReturnsMockValueInFirstVersion() throws Exception {
+    WorkflowRuntime runtime = WorkflowRuntime.builder().registerDefaultExecutors(true).build();
+    String taskID = runtime.run(new TaskRunInput(schema(node("llm_0", "llm", singleton("outputKey", "answer"))), null));
+
+    Map<String, Object> outputs = runtime.awaitResult(taskID, 1000L);
+
+    assertThat(outputs).containsEntry("answer", "mock-llm-response");
+  }
+
+  @Test
+  void codeNodeRunsMagicScriptAndStoresResult() throws Exception {
+    WorkflowRuntime runtime = WorkflowRuntime.builder().registerDefaultExecutors(true).build();
+    Map<String, Object> data = new LinkedHashMap<String, Object>();
+    data.put("script", "return name + '-coded';");
+    data.put("outputKey", "result");
+    Map<String, Object> inputs = new LinkedHashMap<String, Object>();
+    inputs.put("name", "Ada");
+
+    String taskID = runtime.run(new TaskRunInput(schema(node("code_0", "code", data)), inputs));
+    Map<String, Object> outputs = runtime.awaitResult(taskID, 1000L);
+
+    assertThat(outputs).containsEntry("name", "Ada");
+    assertThat(outputs).containsEntry("result", "Ada-coded");
+  }
+
+  @Test
+  void httpNodeCallsRemoteEndpointAndReturnsStatusAndBody() throws Exception {
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext("/hello", new HttpHandler() {
+      @Override
+      public void handle(HttpExchange exchange) throws java.io.IOException {
+        byte[] body = "hello-runtime".getBytes("UTF-8");
+        exchange.getResponseHeaders().set("Content-Type", "text/plain");
+        exchange.sendResponseHeaders(201, body.length);
+        OutputStream output = exchange.getResponseBody();
+        output.write(body);
+        output.close();
+      }
+    });
+    server.start();
+    try {
+      WorkflowRuntime runtime = WorkflowRuntime.builder().registerDefaultExecutors(true).build();
+      try {
+        Map<String, Object> data = new LinkedHashMap<String, Object>();
+        data.put("url", "http://127.0.0.1:" + server.getAddress().getPort() + "/hello");
+        data.put("method", "GET");
+
+        String taskID = runtime.run(new TaskRunInput(schema(node("http_0", "http", data)), null));
+        Map<String, Object> outputs = runtime.awaitResult(taskID, 1000L);
+
+        assertThat(outputs).containsEntry("status", 201);
+        assertThat(outputs).containsEntry("body", "hello-runtime");
+      } finally {
+        runtime.shutdown();
+      }
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  private WorkflowSchema schema(WorkflowNodeSchema middle) {
+    WorkflowNodeSchema start = node("start_0", "start", null);
+    WorkflowNodeSchema end = node("end_0", "end", null);
+    WorkflowSchema schema = new WorkflowSchema();
+    schema.setNodes(Arrays.asList(start, middle, end));
+    schema.setEdges(Arrays.asList(edge("start_0", middle.getId()), edge(middle.getId(), "end_0")));
+    return schema;
+  }
+
+  private WorkflowEdgeSchema edge(String source, String target) {
+    WorkflowEdgeSchema edge = new WorkflowEdgeSchema();
+    edge.setSourceNodeID(source);
+    edge.setTargetNodeID(target);
+    return edge;
+  }
+
+  private WorkflowNodeSchema node(String id, String type, Map<String, Object> data) {
+    WorkflowNodeSchema node = new WorkflowNodeSchema();
+    node.setId(id);
+    node.setType(type);
+    node.setData(data);
+    return node;
+  }
+
+  private Map<String, Object> singleton(String key, Object value) {
+    Map<String, Object> map = new LinkedHashMap<String, Object>();
+    map.put(key, value);
+    return map;
+  }
+}
