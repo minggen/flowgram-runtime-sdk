@@ -28,7 +28,7 @@ export const LLMNodeRegistry: FlowNodeRegistry = {
       id: `llm_${nanoid(5)}`,
       type: 'llm',
       data: {
-        title: `LLM_${++index}`,
+        title: `大模型_${++index}`,
         inputsValues: {
           modelName: {
             type: 'constant',

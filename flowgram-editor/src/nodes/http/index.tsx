@@ -29,7 +29,7 @@ export const HTTPNodeRegistry: FlowNodeRegistry = {
       id: `http_${nanoid(5)}`,
       type: 'http',
       data: {
-        title: `HTTP_${++index}`,
+        title: `HTTP 请求_${++index}`,
         api: {
           method: 'GET',
         },

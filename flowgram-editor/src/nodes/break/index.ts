@@ -37,7 +37,7 @@ export const BreakNodeRegistry: FlowNodeRegistry = {
       id: `break_${nanoid(5)}`,
       type: 'break',
       data: {
-        title: `Break_${++index}`,
+        title: `中断_${++index}`,
       },
     };
   },

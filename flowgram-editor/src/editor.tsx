@@ -8,12 +8,28 @@ import { EditorRenderer, FreeLayoutEditorProvider } from '@flowgram.ai/free-layo
 
 import '@flowgram.ai/free-layout-editor/index.css';
 import './styles/index.css';
+import { FlowDocumentJSON, FlowNodeRegistry } from './typings';
 import { nodeRegistries } from './nodes';
 import { initialData } from './initial-data';
 import { useEditorProps } from './hooks';
 
-export const Editor = () => {
-  const editorProps = useEditorProps(initialData, nodeRegistries);
+export interface EditorProps {
+  data?: FlowDocumentJSON;
+  registries?: FlowNodeRegistry[];
+  readonly?: boolean;
+  onSave?: (data: FlowDocumentJSON) => void;
+}
+
+export const Editor = ({
+  data = initialData,
+  registries = nodeRegistries,
+  readonly,
+  onSave,
+}: EditorProps) => {
+  const editorProps = useEditorProps(data, registries, {
+    readonly,
+    onSave,
+  });
   return (
     <div className="doc-free-feature-overview">
       <FreeLayoutEditorProvider {...editorProps}>

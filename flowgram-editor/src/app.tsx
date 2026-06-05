@@ -6,6 +6,7 @@
 import { createRoot } from 'react-dom/client';
 import { unstableSetCreateRoot } from '@flowgram.ai/form-materials';
 
+import { FlowPage } from './flow-page';
 import { Editor } from './editor';
 
 /**
@@ -15,4 +16,4 @@ unstableSetCreateRoot(createRoot);
 
 const app = createRoot(document.getElementById('root')!);
 
-app.render(<Editor />);
+app.render(window.location.pathname.endsWith('/flow') ? <FlowPage /> : <Editor />);

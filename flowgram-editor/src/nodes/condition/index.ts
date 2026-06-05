@@ -33,7 +33,7 @@ export const ConditionNodeRegistry: FlowNodeRegistry = {
       id: `condition_${nanoid(5)}`,
       type: 'condition',
       data: {
-        title: 'Condition',
+        title: '条件分支',
         conditions: [
           {
             key: `if_${nanoid(5)}`,

@@ -303,12 +303,15 @@ App features are modularized via the plugin system:
 
 ### 4. Runtime System
 
+Server runtime is used by default. Browser mode can still be selected with
+`?runtimeMode=browser` or `PUBLIC_RUNTIME_MODE=browser`.
+
 Two run modes are supported:
 
 ```typescript
 createRuntimePlugin({
-  mode: 'browser',              // Browser mode
-  // mode: 'server',            // Server mode
+  mode: 'server',               // Server mode
+  // mode: 'browser',           // Browser mode
   // serverConfig: {
   //   domain: 'localhost',
   //   port: 4000,
@@ -335,6 +338,33 @@ PUBLIC_RUNTIME_SERVER_DOMAIN=127.0.0.1 \
 PUBLIC_RUNTIME_SERVER_PORT=4000 \
 yarn dev
 ```
+
+### 5. Built-in Flow Page
+
+The editor also exposes a built-in page:
+
+```text
+/flow?type=log/view/edit&bizType=xxx&bizId=xxx&runId=xxx
+```
+
+Business code can register custom storage before rendering the app:
+
+```typescript
+import { registerFlowRuntime } from 'flow-editor';
+
+registerFlowRuntime({
+  storage: {
+    async load(params) {
+      return yourLoadApi(params);
+    },
+    async save(params, data) {
+      await yourSaveApi(params, data);
+    },
+  },
+});
+```
+
+`edit` mode calls `save` on content changes. `view` and `log` are readonly.
 
 ## Design Philosophy and Advantages
 

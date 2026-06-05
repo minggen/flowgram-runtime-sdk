@@ -37,7 +37,7 @@ export const ContinueNodeRegistry: FlowNodeRegistry = {
       id: `continue_${nanoid(5)}`,
       type: 'continue',
       data: {
-        title: `Continue_${++index}`,
+        title: `继续_${++index}`,
       },
     };
   },

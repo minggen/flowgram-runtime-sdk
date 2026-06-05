@@ -29,7 +29,7 @@ export const VariableNodeRegistry: FlowNodeRegistry = {
       id: `variable_${nanoid(5)}`,
       type: 'variable',
       data: {
-        title: `Variable_${++index}`,
+        title: `变量_${++index}`,
         assign: [
           {
             operator: 'declare',

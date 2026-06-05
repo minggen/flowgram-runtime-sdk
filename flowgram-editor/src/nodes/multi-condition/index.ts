@@ -38,7 +38,7 @@ export const MultiConditionNodeRegistry: FlowNodeRegistry = {
       id: `multi_condition_${nanoid(5)}`,
       type: 'condition',
       data: {
-        title: `multi_condition_${++index}`,
+        title: `多条件分支_${++index}`,
         branch: [
           {
             key: `branch_${nanoid(5)}`,

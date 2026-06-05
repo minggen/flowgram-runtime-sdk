@@ -39,7 +39,7 @@ export const CodeNodeRegistry: FlowNodeRegistry = {
       id: `code_${nanoid(5)}`,
       type: 'code',
       data: {
-        title: `Code_${++index}`,
+        title: `代码_${++index}`,
         inputsValues: {
           input: { type: 'constant', content: '' },
         },

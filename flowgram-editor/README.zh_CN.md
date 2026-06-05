@@ -303,12 +303,15 @@ export const StartNodeRegistry: FlowNodeRegistry = {
 
 ### 4. 运行时系统
 
+前端默认使用服务端运行时。仍可以通过 `?runtimeMode=browser` 或
+`PUBLIC_RUNTIME_MODE=browser` 切回浏览器运行时。
+
 应用支持两种运行模式：
 
 ```typescript
 createRuntimePlugin({
-  mode: 'browser',              // 浏览器模式
-  // mode: 'server',            // 服务器模式
+  mode: 'server',               // 服务器模式
+  // mode: 'browser',           // 浏览器模式
   // serverConfig: {
   //   domain: 'localhost',
   //   port: 4000,
@@ -336,6 +339,33 @@ PUBLIC_RUNTIME_SERVER_DOMAIN=127.0.0.1 \
 PUBLIC_RUNTIME_SERVER_PORT=4000 \
 yarn dev
 ```
+
+### 5. 内置 Flow 页面
+
+编辑器内置页面：
+
+```text
+/flow?type=log/view/edit&bizType=xxx&bizId=xxx&runId=xxx
+```
+
+业务代码可以在渲染应用前注册自定义存储接口：
+
+```typescript
+import { registerFlowRuntime } from 'flow-editor';
+
+registerFlowRuntime({
+  storage: {
+    async load(params) {
+      return yourLoadApi(params);
+    },
+    async save(params, data) {
+      await yourSaveApi(params, data);
+    },
+  },
+});
+```
+
+`edit` 模式内容变化时会调用 `save`。`view` 和 `log` 模式只读。
 
 ## 设计理念与架构优势
 

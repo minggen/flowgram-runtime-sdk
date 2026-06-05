@@ -39,7 +39,15 @@ export function TitleInput(props: {
                 onBlur={() => updateTitleEdit(false)}
               />
             ) : (
-              <Text ellipsis={{ showTooltip: true }}>{value}</Text>
+              <Text
+                ellipsis={{ showTooltip: true }}
+                onDoubleClick={(event) => {
+                  event.stopPropagation();
+                  updateTitleEdit(true);
+                }}
+              >
+                {value}
+              </Text>
             )}
             <Feedback errors={fieldState?.errors} />
           </div>

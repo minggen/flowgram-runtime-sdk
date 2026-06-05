@@ -37,7 +37,7 @@ export function ConditionInputs() {
           {field.map((child, index) => (
             <Field<ConditionValue> key={child.name} name={child.name}>
               {({ field: childField, fieldState: childState }) => (
-                <FormItem name="if" type="boolean" required={true} labelWidth={50}>
+                <FormItem name="条件" type="boolean" required={true} labelWidth={50}>
                   <div style={{ display: 'flex', alignItems: 'center' }}>
                     <ConditionRow
                       readonly={readonly}
@@ -62,7 +62,7 @@ export function ConditionInputs() {
               )}
             </Field>
           ))}
-          <FormItem name="else" type="boolean" required={true} labelWidth={100}>
+          <FormItem name="默认分支" type="boolean" required={true} labelWidth={100}>
             <ConditionPort data-port-id="else" data-port-type="output" />
           </FormItem>
           {!readonly && (
@@ -77,7 +77,7 @@ export function ConditionInputs() {
                   })
                 }
               >
-                {I18n.t('Add')}
+                {I18n.t('添加条件')}
               </Button>
             </div>
           )}

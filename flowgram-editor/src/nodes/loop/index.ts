@@ -82,7 +82,7 @@ export const LoopNodeRegistry: FlowNodeRegistry = {
       id: `loop_${nanoid(5)}`,
       type: WorkflowNodeType.Loop,
       data: {
-        title: `Loop_${++index}`,
+        title: `循环_${++index}`,
       },
       blocks: [
         {

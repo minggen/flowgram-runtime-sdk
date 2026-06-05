@@ -46,7 +46,7 @@ export function ConditionInputs() {
                 <FormItem
                   type="boolean"
                   labelWidth={100}
-                  name={index === 0 ? I18n.t('IF') : I18n.t('ELSE-IF')}
+                  name={I18n.t(`分支 ${index + 1}`)}
                   vertical
                   required={index === 0}
                 >
@@ -64,8 +64,8 @@ export function ConditionInputs() {
                             })
                           }
                         >
-                          <Select.Option value="and">{I18n.t('AND')}</Select.Option>
-                          <Select.Option value="or">{I18n.t('OR')}</Select.Option>
+                          <Select.Option value="and">{I18n.t('且')}</Select.Option>
+                          <Select.Option value="or">{I18n.t('或')}</Select.Option>
                         </Select>
                       </ConditionBranchLogic>
                     )}
@@ -134,7 +134,7 @@ export function ConditionInputs() {
                           });
                         }}
                       >
-                        {I18n.t('Add condition')}
+                        {I18n.t('添加条件')}
                       </Button>
                       <Button
                         disabled={conditions.value?.length === 1}
@@ -143,7 +143,7 @@ export function ConditionInputs() {
                         icon={<IconDelete />}
                         onClick={() => conditions.remove(index)}
                       >
-                        {I18n.t('Remove branch')}
+                        {I18n.t('删除分支')}
                       </Button>
                     </div>
                   )}
@@ -154,7 +154,7 @@ export function ConditionInputs() {
           ))}
 
           {/*  else */}
-          <FormItem name={I18n.t('ELSE')} type="boolean" required={true} labelWidth={100}>
+          <FormItem name={I18n.t('默认分支')} type="boolean" required={true} labelWidth={100}>
             <ConditionPort data-port-id="else" data-port-type="output" />
           </FormItem>
 
@@ -176,7 +176,7 @@ export function ConditionInputs() {
                   })
                 }
               >
-                {I18n.t('Add branch')}
+                {I18n.t('添加分支')}
               </Button>
             </div>
           )}

@@ -25,6 +25,7 @@ import { BreakNodeRegistry } from './break';
 import { BlockStartNodeRegistry } from './block-start';
 import { BlockEndNodeRegistry } from './block-end';
 export { WorkflowNodeType } from './constants';
+export { getWorkflowNodeDisplayName, workflowNodeDisplayNames } from './display-name';
 
 export const nodeRegistries: FlowNodeRegistry[] = [
   ConditionNodeRegistry,

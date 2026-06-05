@@ -40,7 +40,7 @@ import { BaseNode, CommentRender, GroupNodeRender, LineAddButton, NodePanel } fr
 
 const runtimePluginOptions = () => {
   const params = new URLSearchParams(window.location.search);
-  const mode = params.get('runtimeMode') || import.meta.env?.PUBLIC_RUNTIME_MODE;
+  const mode = params.get('runtimeMode') || import.meta.env?.PUBLIC_RUNTIME_MODE || 'server';
   if (mode === 'server') {
     return createRuntimePlugin({
       mode: 'server',
@@ -64,7 +64,11 @@ const runtimePluginOptions = () => {
 
 export function useEditorProps(
   initialData: FlowDocumentJSON,
-  nodeRegistries: FlowNodeRegistry[]
+  nodeRegistries: FlowNodeRegistry[],
+  options: {
+    readonly?: boolean;
+    onSave?: (data: FlowDocumentJSON) => void;
+  } = {}
 ): FreeLayoutProps {
   return useMemo<FreeLayoutProps>(
     () => ({
@@ -86,7 +90,7 @@ export function useEditorProps(
       /**
        * Whether it is read-only or not, the node cannot be dragged in read-only mode
        */
-      readonly: false,
+      readonly: options.readonly ?? false,
       /**
        * Line support both-way connection (default true)
        * 线条支持双向连接
@@ -255,10 +259,12 @@ export function useEditorProps(
       onContentChange: debounce((ctx: FreeLayoutPluginContext, event) => {
         if (ctx.document.disposed) return;
 
-        console.log('Auto Save: ', event, {
+        const data = {
           ...ctx.document.toJSON(),
           globalVariable: ctx.get<GetGlobalVariableSchema>(GetGlobalVariableSchema)(),
-        });
+        };
+        options.onSave?.(data as FlowDocumentJSON);
+        console.log('Auto Save: ', event, data);
       }, 1000),
       /**
        * Running line
@@ -411,6 +417,6 @@ export function useEditorProps(
         createPanelManagerPlugin(),
       ],
     }),
-    []
+    [initialData, nodeRegistries, options.readonly, options.onSave]
   );
 }
