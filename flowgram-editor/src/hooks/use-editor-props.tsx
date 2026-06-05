@@ -62,6 +62,50 @@ const runtimePluginOptions = () => {
   return createRuntimePlugin({ mode: 'browser' });
 };
 
+function migrateConditionJudgementData(data: FlowDocumentJSON): FlowDocumentJSON {
+  return {
+    ...data,
+    nodes: data.nodes?.map((node) => {
+      if (node.type !== WorkflowNodeType.Condition || !node.data) {
+        return node;
+      }
+      const legacyConditions = (node.data as any).conditions;
+      if ((node.data as any).branch || !Array.isArray(legacyConditions)) {
+        return {
+          ...node,
+          data: {
+            ...node.data,
+            title: node.data.title === 'Condition' || node.data.title === '条件分支'
+              ? '条件判断'
+              : node.data.title,
+          },
+        };
+      }
+      return {
+        ...node,
+        data: {
+          ...node.data,
+          title: node.data.title === 'Condition' || node.data.title === '条件分支'
+            ? '条件判断'
+            : node.data.title,
+          branch: legacyConditions.map((condition: any, index: number) => ({
+            key: condition.key || `branch_${index + 1}`,
+            name: condition.name || `分支 ${index + 1}`,
+            logic: 'and',
+            conditions: [
+              {
+                key: condition.key || `condition_${index + 1}`,
+                value: condition.value || {},
+              },
+            ],
+          })),
+          conditions: undefined,
+        },
+      };
+    }),
+  };
+}
+
 export function useEditorProps(
   initialData: FlowDocumentJSON,
   nodeRegistries: FlowNodeRegistry[],
@@ -70,6 +114,10 @@ export function useEditorProps(
     onSave?: (data: FlowDocumentJSON) => void;
   } = {}
 ): FreeLayoutProps {
+  const migratedInitialData = useMemo(
+    () => migrateConditionJudgementData(initialData),
+    [initialData]
+  );
   return useMemo<FreeLayoutProps>(
     () => ({
       /**
@@ -105,7 +153,7 @@ export function useEditorProps(
        * Initial data
        * 初始化数据
        */
-      initialData,
+      initialData: migratedInitialData,
       /**
        * Node registries
        * 节点注册
@@ -131,7 +179,8 @@ export function useEditorProps(
        * @param json
        */
       fromNodeJSON(node, json) {
-        return json;
+        const migrated = migrateConditionJudgementData({ nodes: [json] } as FlowDocumentJSON);
+        return migrated.nodes[0];
       },
       /**
        * 节点数据转换, 由 ctx.document.toJSON 调用
@@ -417,6 +466,6 @@ export function useEditorProps(
         createPanelManagerPlugin(),
       ],
     }),
-    [initialData, nodeRegistries, options.readonly, options.onSave]
+    [migratedInitialData, nodeRegistries, options.readonly, options.onSave]
   );
 }
