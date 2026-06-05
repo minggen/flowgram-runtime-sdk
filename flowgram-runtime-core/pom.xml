@@ -12,6 +12,10 @@
 
   <artifactId>flowgram-runtime-core</artifactId>
 
+  <properties>
+    <flowgram.editor.build.skip>false</flowgram.editor.build.skip>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>org.projectlombok</groupId>
@@ -48,6 +52,16 @@
   </dependencies>
 
   <build>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <resource>
+        <directory>${project.basedir}/../flowgram-editor/dist</directory>
+        <targetPath>META-INF/flowgram-editor</targetPath>
+        <filtering>false</filtering>
+      </resource>
+    </resources>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
@@ -56,6 +70,28 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
+      </plugin>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <version>3.3.0</version>
+        <executions>
+          <execution>
+            <id>build-flowgram-editor</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <skip>${flowgram.editor.build.skip}</skip>
+              <workingDirectory>${project.basedir}/../flowgram-editor</workingDirectory>
+              <executable>yarn</executable>
+              <arguments>
+                <argument>build:prod</argument>
+              </arguments>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

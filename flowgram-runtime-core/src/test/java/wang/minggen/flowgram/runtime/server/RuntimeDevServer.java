@@ -16,6 +16,7 @@ public final class RuntimeDevServer {
         .build();
     Runtime.getRuntime().addShutdownHook(new Thread(runtime::shutdown));
     System.out.println("Runtime dev server started: http://127.0.0.1:4000/api/runtime");
+    System.out.println("Embedded flow editor page: http://127.0.0.1:4000/flow?type=edit&bizType=demo&bizId=demo");
     System.out.println("Use flowgram-editor createRuntimePlugin({ mode: 'server', serverConfig: { domain: '127.0.0.1', port: 4000, protocol: 'http' } })");
     Thread.currentThread().join();
   }

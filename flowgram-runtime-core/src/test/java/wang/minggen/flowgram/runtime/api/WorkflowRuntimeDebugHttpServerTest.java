@@ -139,6 +139,49 @@ class WorkflowRuntimeDebugHttpServerTest {
     }
   }
 
+  @Test
+  void debugHttpServerServesEmbeddedFlowEditorPageFromClasspath() throws Exception {
+    WorkflowRuntime runtime = WorkflowRuntime.builder()
+        .debugServerEnabled(true)
+        .debugServerPort(0)
+        .build();
+    try {
+      DebugServerInfo info = runtime.serverInfo();
+
+      String page = getText(info.getPort(), "/flow?type=edit&bizType=demo&bizId=1");
+      assertThat(page).contains("flowgram editor test page");
+      assertThat(page).contains("<base href=\"/flow/\">");
+
+      String asset = getText(info.getPort(), "/flow/assets/app.js");
+      assertThat(asset).contains("flowgram editor test asset");
+    } finally {
+      runtime.shutdown();
+    }
+  }
+
+  @Test
+  void debugHttpServerHandlesCorsPreflightForApiAndFlowEditor() throws Exception {
+    WorkflowRuntime runtime = WorkflowRuntime.builder()
+        .debugServerEnabled(true)
+        .debugServerPort(0)
+        .build();
+    try {
+      DebugServerInfo info = runtime.serverInfo();
+
+      HttpURLConnection api = options(info.getPort(), "/api/runtime/run");
+      assertThat(api.getResponseCode()).isBetween(200, 299);
+      assertThat(api.getHeaderField("Access-Control-Allow-Origin")).isEqualTo("*");
+      assertThat(api.getHeaderField("Access-Control-Allow-Methods")).contains("POST");
+
+      HttpURLConnection flow = options(info.getPort(), "/flow?type=edit");
+      assertThat(flow.getResponseCode()).isBetween(200, 299);
+      assertThat(flow.getHeaderField("Access-Control-Allow-Origin")).isEqualTo("*");
+      assertThat(flow.getHeaderField("Access-Control-Allow-Methods")).contains("GET");
+    } finally {
+      runtime.shutdown();
+    }
+  }
+
   private Map<String, Object> post(int port, String path, Object body) throws Exception {
     HttpURLConnection connection = (HttpURLConnection) new URL("http://127.0.0.1:" + port + path).openConnection();
     connection.setRequestMethod("POST");
@@ -154,6 +197,36 @@ class WorkflowRuntimeDebugHttpServerTest {
     HttpURLConnection connection = (HttpURLConnection) new URL("http://127.0.0.1:" + port + path).openConnection();
     connection.setRequestMethod("GET");
     return read(connection);
+  }
+
+  private HttpURLConnection options(int port, String path) throws Exception {
+    HttpURLConnection connection = (HttpURLConnection) new URL("http://127.0.0.1:" + port + path).openConnection();
+    connection.setRequestMethod("OPTIONS");
+    connection.setRequestProperty("Origin", "http://localhost:3000");
+    connection.setRequestProperty("Access-Control-Request-Method", "POST");
+    return connection;
+  }
+
+  private String getText(int port, String path) throws Exception {
+    HttpURLConnection connection = (HttpURLConnection) new URL("http://127.0.0.1:" + port + path).openConnection();
+    connection.setRequestMethod("GET");
+    assertThat(connection.getResponseCode()).isBetween(200, 299);
+    InputStream input = connection.getInputStream();
+    try {
+      return new String(readAll(input), StandardCharsets.UTF_8);
+    } finally {
+      input.close();
+    }
+  }
+
+  private byte[] readAll(InputStream input) throws Exception {
+    java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
+    byte[] buffer = new byte[1024];
+    int read;
+    while ((read = input.read(buffer)) >= 0) {
+      output.write(buffer, 0, read);
+    }
+    return output.toByteArray();
   }
 
   private Map<String, Object> read(HttpURLConnection connection) throws Exception {

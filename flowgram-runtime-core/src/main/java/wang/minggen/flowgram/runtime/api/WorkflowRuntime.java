@@ -344,6 +344,9 @@ public class WorkflowRuntime {
     private int debugServerPort;
     private String debugServerContextPath;
     private long debugServerAwaitTimeoutMs;
+    private boolean debugServerFlowEditorEnabled = true;
+    private String debugServerFlowEditorPath;
+    private String debugServerFlowEditorResourceRoot;
     private int maxExecutionSteps = RuntimeConstants.DEFAULT_MAX_EXECUTION_STEPS;
     private int scriptCacheSize = RuntimeConstants.DEFAULT_SCRIPT_CACHE_SIZE;
     private boolean registerDefaultExecutors = true;
@@ -382,6 +385,21 @@ public class WorkflowRuntime {
 
     public Builder debugServerAwaitTimeoutMs(long debugServerAwaitTimeoutMs) {
       this.debugServerAwaitTimeoutMs = debugServerAwaitTimeoutMs;
+      return this;
+    }
+
+    public Builder debugServerFlowEditorEnabled(boolean debugServerFlowEditorEnabled) {
+      this.debugServerFlowEditorEnabled = debugServerFlowEditorEnabled;
+      return this;
+    }
+
+    public Builder debugServerFlowEditorPath(String debugServerFlowEditorPath) {
+      this.debugServerFlowEditorPath = debugServerFlowEditorPath;
+      return this;
+    }
+
+    public Builder debugServerFlowEditorResourceRoot(String debugServerFlowEditorResourceRoot) {
+      this.debugServerFlowEditorResourceRoot = debugServerFlowEditorResourceRoot;
       return this;
     }
 
@@ -434,6 +452,9 @@ public class WorkflowRuntime {
           .port(debugServerPort)
           .contextPath(debugServerContextPath)
           .awaitTimeoutMs(debugServerAwaitTimeoutMs)
+          .flowEditorEnabled(debugServerFlowEditorEnabled)
+          .flowEditorPath(debugServerFlowEditorPath)
+          .flowEditorResourceRoot(debugServerFlowEditorResourceRoot)
           .build();
       return new WorkflowRuntime(executorService, executors, debugServerEnabled, debugConfig,
           expressionService, maxExecutionSteps);

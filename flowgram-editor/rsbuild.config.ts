@@ -9,6 +9,9 @@ import { defineConfig } from '@rsbuild/core';
 
 export default defineConfig({
   plugins: [pluginReact(), pluginLess()],
+  output: {
+    assetPrefix: './',
+  },
   source: {
     entry: {
       index: './src/app.tsx',

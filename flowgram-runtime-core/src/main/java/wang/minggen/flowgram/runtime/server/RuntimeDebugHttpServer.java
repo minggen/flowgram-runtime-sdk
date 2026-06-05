@@ -17,8 +17,10 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class RuntimeDebugHttpServer {
@@ -26,12 +28,14 @@ public class RuntimeDebugHttpServer {
   private final ObjectMapper mapper = new ObjectMapper();
   private final HttpServer server;
   private final DebugServerConfig config;
+  private final ExecutorService executorService;
 
   public RuntimeDebugHttpServer(WorkflowRuntime runtime, DebugServerConfig config) throws IOException {
     this.runtime = runtime;
     this.config = config;
     this.server = HttpServer.create(new InetSocketAddress(config.getHost(), config.getPort()), 0);
-    this.server.setExecutor(Executors.newCachedThreadPool());
+    this.executorService = Executors.newCachedThreadPool();
+    this.server.setExecutor(executorService);
     bind();
   }
 
@@ -41,6 +45,7 @@ public class RuntimeDebugHttpServer {
 
   public void stop() {
     server.stop(0);
+    executorService.shutdownNow();
   }
 
   public DebugServerInfo info() {
@@ -167,6 +172,17 @@ public class RuntimeDebugHttpServer {
         write(exchange, response);
       }
     });
+    if (config.isFlowEditorEnabled()) {
+      server.createContext(config.getFlowEditorPath(), new HttpHandler() {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+          if (!require(exchange, RuntimeConstants.HTTP_GET)) {
+            return;
+          }
+          writeFlowEditorResource(exchange);
+        }
+      });
+    }
   }
 
   private String path(String endpoint) {
@@ -174,6 +190,12 @@ public class RuntimeDebugHttpServer {
   }
 
   private boolean require(HttpExchange exchange, String method) throws IOException {
+    addCorsHeaders(exchange);
+    if (RuntimeConstants.HTTP_OPTIONS.equalsIgnoreCase(exchange.getRequestMethod())) {
+      exchange.sendResponseHeaders(RuntimeConstants.HTTP_NO_CONTENT, -1);
+      exchange.close();
+      return false;
+    }
     if (!method.equalsIgnoreCase(exchange.getRequestMethod())) {
       writeError(exchange, RuntimeConstants.HTTP_METHOD_NOT_ALLOWED, "Method not allowed");
       return false;
@@ -219,11 +241,95 @@ public class RuntimeDebugHttpServer {
     return Long.parseLong(value);
   }
 
+  private void writeFlowEditorResource(HttpExchange exchange) throws IOException {
+    String requestPath = exchange.getRequestURI().getPath();
+    String flowPath = config.getFlowEditorPath();
+    String relative = requestPath.length() <= flowPath.length() ? "" : requestPath.substring(flowPath.length());
+    if (relative.startsWith("/")) {
+      relative = relative.substring(1);
+    }
+    if (relative.length() == 0 || relative.indexOf('.') < 0) {
+      relative = RuntimeConstants.FLOW_EDITOR_INDEX;
+    }
+    if (relative.contains("..") || relative.startsWith("/")) {
+      writePlain(exchange, RuntimeConstants.HTTP_NOT_FOUND, "text/plain; charset=utf-8", "Not found");
+      return;
+    }
+    String resourcePath = config.getFlowEditorResourceRoot() + "/" + relative;
+    InputStream input = Thread.currentThread().getContextClassLoader().getResourceAsStream(resourcePath);
+    if (input == null) {
+      writePlain(exchange, RuntimeConstants.HTTP_NOT_FOUND, "text/plain; charset=utf-8", "Not found");
+      return;
+    }
+    byte[] bytes;
+    try {
+      bytes = readAll(input);
+    } finally {
+      input.close();
+    }
+    if (RuntimeConstants.FLOW_EDITOR_INDEX.equals(relative)) {
+      bytes = withFlowEditorBase(bytes);
+    }
+    addCorsHeaders(exchange);
+    exchange.getResponseHeaders().set(RuntimeConstants.HTTP_CONTENT_TYPE, contentType(relative));
+    exchange.sendResponseHeaders(RuntimeConstants.HTTP_OK, bytes.length);
+    OutputStream output = exchange.getResponseBody();
+    try {
+      output.write(bytes);
+    } finally {
+      output.close();
+    }
+  }
+
+  private byte[] readAll(InputStream input) throws IOException {
+    java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
+    byte[] buffer = new byte[4096];
+    int read;
+    while ((read = input.read(buffer)) >= 0) {
+      output.write(buffer, 0, read);
+    }
+    return output.toByteArray();
+  }
+
+  private String contentType(String path) {
+    Map<String, String> types = new HashMap<String, String>();
+    types.put(".html", "text/html; charset=utf-8");
+    types.put(".js", "application/javascript; charset=utf-8");
+    types.put(".css", "text/css; charset=utf-8");
+    types.put(".json", RuntimeConstants.JSON_CONTENT_TYPE);
+    types.put(".svg", "image/svg+xml");
+    types.put(".png", "image/png");
+    types.put(".jpg", "image/jpeg");
+    types.put(".jpeg", "image/jpeg");
+    types.put(".webp", "image/webp");
+    types.put(".ico", "image/x-icon");
+    for (Map.Entry<String, String> entry : types.entrySet()) {
+      if (path.endsWith(entry.getKey())) {
+        return entry.getValue();
+      }
+    }
+    return "application/octet-stream";
+  }
+
+  private byte[] withFlowEditorBase(byte[] bytes) throws IOException {
+    String html = new String(bytes, RuntimeConstants.DEFAULT_CHARSET);
+    if (html.indexOf("<base ") >= 0 || html.indexOf("<head>") < 0) {
+      return bytes;
+    }
+    String baseHref = config.getFlowEditorPath();
+    if (!baseHref.endsWith("/")) {
+      baseHref = baseHref + "/";
+    }
+    return html.replace("<head>", "<head><base href=\"" + baseHref + "\">")
+        .getBytes(RuntimeConstants.DEFAULT_CHARSET);
+  }
+
   private void write(HttpExchange exchange, Object value) throws IOException {
     Map<String, Object> response = new LinkedHashMap<String, Object>();
     response.put("success", true);
     response.put("data", value);
     byte[] bytes = mapper.writeValueAsBytes(response);
+    addCorsHeaders(exchange);
     exchange.getResponseHeaders().set(RuntimeConstants.HTTP_CONTENT_TYPE, RuntimeConstants.JSON_CONTENT_TYPE);
     exchange.sendResponseHeaders(RuntimeConstants.HTTP_OK, bytes.length);
     OutputStream output = exchange.getResponseBody();
@@ -240,6 +346,7 @@ public class RuntimeDebugHttpServer {
     response.put("code", code);
     response.put("message", message);
     byte[] bytes = mapper.writeValueAsBytes(response);
+    addCorsHeaders(exchange);
     exchange.getResponseHeaders().set(RuntimeConstants.HTTP_CONTENT_TYPE, RuntimeConstants.JSON_CONTENT_TYPE);
     exchange.sendResponseHeaders(code, bytes.length);
     OutputStream output = exchange.getResponseBody();
@@ -248,5 +355,26 @@ public class RuntimeDebugHttpServer {
     } finally {
       output.close();
     }
+  }
+
+  private void writePlain(HttpExchange exchange, int code, String contentType, String message) throws IOException {
+    byte[] bytes = message.getBytes(RuntimeConstants.DEFAULT_CHARSET);
+    addCorsHeaders(exchange);
+    exchange.getResponseHeaders().set(RuntimeConstants.HTTP_CONTENT_TYPE, contentType);
+    exchange.sendResponseHeaders(code, bytes.length);
+    OutputStream output = exchange.getResponseBody();
+    try {
+      output.write(bytes);
+    } finally {
+      output.close();
+    }
+  }
+
+  private void addCorsHeaders(HttpExchange exchange) {
+    exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
+    exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    exchange.getResponseHeaders().set("Access-Control-Allow-Headers",
+        "Content-Type, Authorization, X-Requested-With, X-Flowgram-Run-Id");
+    exchange.getResponseHeaders().set("Access-Control-Max-Age", "86400");
   }
 }

@@ -34,7 +34,10 @@ public final class RuntimeConstants {
   public static final String JSON_CONTENT_TYPE = "application/json; charset=utf-8";
   public static final String HTTP_GET = "GET";
   public static final String HTTP_POST = "POST";
+  public static final String HTTP_OPTIONS = "OPTIONS";
   public static final int HTTP_OK = 200;
+  public static final int HTTP_NO_CONTENT = 204;
+  public static final int HTTP_NOT_FOUND = 404;
   public static final int HTTP_METHOD_NOT_ALLOWED = 405;
   public static final int HTTP_INTERNAL_ERROR = 500;
   public static final String API_RUNTIME_RUN = "/api/runtime/run";
@@ -55,6 +58,9 @@ public final class RuntimeConstants {
   public static final String API_RUNTIME_VALIDATE = "/api/runtime/validate";
   public static final String API_RUNTIME_REPORT = "/api/runtime/report";
   public static final String API_RUNTIME_CANCEL = "/api/runtime/cancel";
+  public static final String FLOW_EDITOR_PATH = "/flow";
+  public static final String FLOW_EDITOR_RESOURCE_ROOT = "META-INF/flowgram-editor";
+  public static final String FLOW_EDITOR_INDEX = "index.html";
   public static final String INPUT_PREFIX = "input.";
 
   private RuntimeConstants() {

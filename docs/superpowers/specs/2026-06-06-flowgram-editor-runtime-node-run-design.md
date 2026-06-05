@@ -520,6 +520,9 @@ public String runNode(NodeRunInput input)
 - 前端默认使用服务端接口运行，可通过 `runtimeMode=browser` 或 public env 切回浏览器运行时。
 - 内置 `/flow?type=log/view/edit&bizType=xxx&bizId=xxx&runId=xxx` 页面。
 - 业务代码可通过 `registerFlowRuntime({ storage: { load, save } })` 注册自定义 load/save。
+- `flowgram-runtime-core` Maven 构建可执行 `yarn build:prod` 并把 `flowgram-editor/dist` 打入 runtime jar 的 `META-INF/flowgram-editor`。
+- `RuntimeDebugHttpServer` 可直接托管 `/flow` 和 `/flow/**`，开发时通过后端访问内置页面。
+- `flowgram-runtime-bridge` 提供 `FlowRuntimeStaticResourceMapping.flowEditor()`，方便 Spring Boot 项目桥接 `/flow/**` 静态资源和 `/flow` index fallback。
 - 条件配置显示“且/或”和中文分支名，不展示 IF/ELSE-IF。
 - 组件标题可双击修改；右键菜单和节点面板尽量显示中文名称。
 

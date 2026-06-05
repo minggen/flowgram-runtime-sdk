@@ -323,6 +323,14 @@ createRuntimePlugin({
 For the Java runtime debug server in this repository, start
 `wang.minggen.flowgram.runtime.server.RuntimeDevServer` from `flowgram-runtime-core/src/test/java`.
 It serves runtime APIs at `http://127.0.0.1:4000/api/runtime`.
+The debug server enables development CORS by default, including `OPTIONS`
+preflight support for frontend dev servers running on another port.
+It also serves the embedded editor page from the runtime jar resource root
+`META-INF/flowgram-editor`:
+
+```text
+http://127.0.0.1:4000/flow?type=edit&bizType=demo&bizId=demo
+```
 
 During frontend development, switch the demo to server mode with either URL parameters:
 
@@ -365,6 +373,43 @@ registerFlowRuntime({
 ```
 
 `edit` mode calls `save` on content changes. `view` and `log` are readonly.
+
+### 6. Packaging Into Java Runtime Resources
+
+`flowgram-runtime-core` runs the production frontend build during Maven
+`generate-resources`:
+
+```shell
+cd flowgram-editor
+yarn build:prod
+```
+
+Then it copies `flowgram-editor/dist` into the runtime jar:
+
+```text
+META-INF/flowgram-editor/index.html
+META-INF/flowgram-editor/static/...
+```
+
+If the frontend has already been built, skip the Maven frontend build:
+
+```shell
+mvn package -Dflowgram.editor.build.skip=true
+```
+
+For Spring Boot bridge projects, use
+`FlowRuntimeStaticResourceMapping.flowEditor()` for the recommended mapping:
+
+```java
+FlowRuntimeStaticResourceMapping mapping = FlowRuntimeStaticResourceMapping.flowEditor();
+
+registry.addResourceHandler(mapping.getPathPattern())
+    .addResourceLocations(mapping.getClasspathLocation());
+```
+
+Also add a `/flow` controller/fallback that returns
+`classpath:/META-INF/flowgram-editor/index.html`, so
+`/baseurl/flow?type=edit&bizType=xxx&bizId=xxx` opens the embedded page.
 
 ## Design Philosophy and Advantages
 

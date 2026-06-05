@@ -11,6 +11,9 @@ public class DebugServerConfig {
   int port;
   String contextPath;
   long awaitTimeoutMs;
+  boolean flowEditorEnabled;
+  String flowEditorPath;
+  String flowEditorResourceRoot;
 
   public String getHost() {
     return host == null || host.length() == 0 ? RuntimeConstants.LOCALHOST : host;
@@ -25,5 +28,26 @@ public class DebugServerConfig {
 
   public long getAwaitTimeoutMs() {
     return awaitTimeoutMs <= 0L ? RuntimeConstants.DEFAULT_AWAIT_TIMEOUT_MS : awaitTimeoutMs;
+  }
+
+  public boolean isFlowEditorEnabled() {
+    return flowEditorEnabled;
+  }
+
+  public String getFlowEditorPath() {
+    if (flowEditorPath == null || flowEditorPath.length() == 0) {
+      return RuntimeConstants.FLOW_EDITOR_PATH;
+    }
+    return flowEditorPath.startsWith("/") ? flowEditorPath : "/" + flowEditorPath;
+  }
+
+  public String getFlowEditorResourceRoot() {
+    if (flowEditorResourceRoot == null || flowEditorResourceRoot.length() == 0) {
+      return RuntimeConstants.FLOW_EDITOR_RESOURCE_ROOT;
+    }
+    String root = flowEditorResourceRoot.startsWith("/")
+        ? flowEditorResourceRoot.substring(1)
+        : flowEditorResourceRoot;
+    return root.endsWith("/") ? root.substring(0, root.length() - 1) : root;
   }
 }

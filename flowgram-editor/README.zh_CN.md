@@ -324,6 +324,12 @@ createRuntimePlugin({
 `flowgram-runtime-core/src/test/java` 下的
 `wang.minggen.flowgram.runtime.server.RuntimeDevServer`。
 它会在 `http://127.0.0.1:4000/api/runtime` 提供运行时接口。
+该调试服务默认开启开发态 CORS，支持前端 dev server 跨端口调用和 `OPTIONS` 预检。
+同时会从 runtime jar 的 `META-INF/flowgram-editor` 资源目录托管内置页面：
+
+```text
+http://127.0.0.1:4000/flow?type=edit&bizType=demo&bizId=demo
+```
 
 前端开发时，可以通过 URL 参数切到 server mode：
 
@@ -366,6 +372,42 @@ registerFlowRuntime({
 ```
 
 `edit` 模式内容变化时会调用 `save`。`view` 和 `log` 模式只读。
+
+### 6. 打包到 Java runtime 资源
+
+`flowgram-runtime-core` 的 Maven 构建会在 `generate-resources` 阶段执行：
+
+```shell
+cd flowgram-editor
+yarn build:prod
+```
+
+并把 `flowgram-editor/dist` 复制到 runtime jar：
+
+```text
+META-INF/flowgram-editor/index.html
+META-INF/flowgram-editor/static/...
+```
+
+如果已经手动构建过前端，可以跳过 Maven 内的前端构建：
+
+```shell
+mvn package -Dflowgram.editor.build.skip=true
+```
+
+在 Spring Boot 项目中桥接时，可以使用
+`FlowRuntimeStaticResourceMapping.flowEditor()` 获取推荐映射：
+
+```java
+FlowRuntimeStaticResourceMapping mapping = FlowRuntimeStaticResourceMapping.flowEditor();
+
+registry.addResourceHandler(mapping.getPathPattern())
+    .addResourceLocations(mapping.getClasspathLocation());
+```
+
+同时为 `/flow` 增加一个 controller/fallback，返回
+`classpath:/META-INF/flowgram-editor/index.html`，这样
+`/baseurl/flow?type=edit&bizType=xxx&bizId=xxx` 可以直接进入内置页面。
 
 ## 设计理念与架构优势
 
