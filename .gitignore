@@ -1,0 +1,9 @@
+target/
+dependency-reduced-pom.xml
+.idea
+node_modules
+*.iml
+build/*
+nbbuild/
+dist/
+.flattened-pom.xml
