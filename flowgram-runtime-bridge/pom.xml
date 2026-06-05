@@ -10,12 +10,12 @@
     <version>0.1.0-SNAPSHOT</version>
   </parent>
 
-  <artifactId>flow-runtime-bridge</artifactId>
+  <artifactId>flowgram-runtime-bridge</artifactId>
 
   <dependencies>
     <dependency>
       <groupId>wang.minggen.flowgram</groupId>
-      <artifactId>flow-runtime-core</artifactId>
+      <artifactId>flowgram-runtime-core</artifactId>
       <version>${project.version}</version>
     </dependency>
     <dependency>

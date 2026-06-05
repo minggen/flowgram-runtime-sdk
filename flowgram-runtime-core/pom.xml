@@ -10,7 +10,7 @@
     <version>0.1.0-SNAPSHOT</version>
   </parent>
 
-  <artifactId>flow-runtime-core</artifactId>
+  <artifactId>flowgram-runtime-core</artifactId>
 
   <dependencies>
     <dependency>

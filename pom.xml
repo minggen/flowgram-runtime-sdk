@@ -10,8 +10,8 @@
   <packaging>pom</packaging>
 
   <modules>
-    <module>flow-runtime-core</module>
-    <module>flow-runtime-bridge</module>
+    <module>flowgram-runtime-core</module>
+    <module>flowgram-runtime-bridge</module>
   </modules>
 
   <properties>
