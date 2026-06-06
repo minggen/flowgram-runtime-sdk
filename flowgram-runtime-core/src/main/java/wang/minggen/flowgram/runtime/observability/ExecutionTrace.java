@@ -1,11 +1,11 @@
 package wang.minggen.flowgram.runtime.observability;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import wang.minggen.flowgram.runtime.schema.WorkflowNodeSchema;
 import wang.minggen.flowgram.runtime.schema.WorkflowSchema;
+import wang.minggen.flowgram.runtime.util.Exceptions;
+import wang.minggen.flowgram.runtime.util.Jsons;
+import wang.minggen.flowgram.runtime.util.Maps;
 
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -17,7 +17,6 @@ import java.util.logging.Logger;
 
 public class ExecutionTrace {
   private static final Logger LOGGER = Logger.getLogger(ExecutionTrace.class.getName());
-  private static final ObjectMapper MAPPER = new ObjectMapper();
 
   private final AtomicLong sequence = new AtomicLong();
   private final AtomicLong version = new AtomicLong();
@@ -25,7 +24,19 @@ public class ExecutionTrace {
   private final Map<String, List<NodeSnapshot>> snapshots = new LinkedHashMap<String, List<NodeSnapshot>>();
   private final List<ExecutionLog> logs = new ArrayList<ExecutionLog>();
   private final List<ExecutionEvent> events = new ArrayList<ExecutionEvent>();
+  private final ExecutionReportBuilder reportBuilder = new ExecutionReportBuilder();
+  private final ObservabilityOptions options;
+  private final PayloadLimiter payloadLimiter;
   private long workflowStartTime;
+
+  public ExecutionTrace() {
+    this(ObservabilityOptions.defaults());
+  }
+
+  public ExecutionTrace(ObservabilityOptions options) {
+    this.options = options == null ? ObservabilityOptions.defaults() : options;
+    this.payloadLimiter = new PayloadLimiter(this.options);
+  }
 
   public synchronized void init(WorkflowSchema schema) {
     nodes.clear();
@@ -101,7 +112,7 @@ public class ExecutionTrace {
     state.setEndTime(System.currentTimeMillis());
     state.setDurationMs(Math.max(0L, state.getEndTime() - state.getStartTime()));
     state.setErrorMessage(throwable == null ? null : throwable.getMessage());
-    String stackTrace = stackTrace(throwable);
+    String stackTrace = Exceptions.stackTrace(throwable);
     addSnapshot(nodeID, inputs, null, null, data, state.getErrorMessage(), stackTrace);
     version.incrementAndGet();
     String inputSummary = summarize(inputs);
@@ -131,15 +142,8 @@ public class ExecutionTrace {
   public synchronized Map<String, Object> report(String taskID, Map<String, Object> workflowInputs,
                                                  Map<String, Object> workflowOutputs,
                                                  boolean done, boolean cancelled, Throwable error) {
-    Map<String, Object> report = new LinkedHashMap<String, Object>();
-    report.put("id", taskID);
-    report.put("taskID", taskID);
-    report.put("inputs", workflowInputs == null ? Collections.<String, Object>emptyMap() : workflowInputs);
-    report.put("outputs", workflowOutputs == null ? Collections.<String, Object>emptyMap() : workflowOutputs);
-    report.put("workflowStatus", workflowStatus(done, cancelled, error));
-    report.put("reports", nodeReports());
-    report.put("messages", messages(error));
-    return report;
+    return reportBuilder.build(taskID, workflowInputs, workflowOutputs, done, cancelled, error,
+        workflowStartTime, nodes, snapshots, payloadLimiter);
   }
 
   public synchronized List<ExecutionLog> logs(long sinceSequence) {
@@ -184,76 +188,15 @@ public class ExecutionTrace {
       snapshots.put(nodeID, nodeSnapshots);
     }
     nodeSnapshots.add(new NodeSnapshot(nodeID + "_" + (nodeSnapshots.size() + 1), nodeID,
-        copy(inputs), copy(outputs), data == null ? Collections.<String, Object>emptyMap() : data, branch, error,
-        stackTrace));
-  }
-
-  private Map<String, Object> nodeReports() {
-    Map<String, Object> reports = new LinkedHashMap<String, Object>();
-    for (Map.Entry<String, CanvasNodeState> entry : nodes.entrySet()) {
-      CanvasNodeState state = entry.getValue();
-      Map<String, Object> report = new LinkedHashMap<String, Object>();
-      report.put("id", state.getNodeID());
-      report.put("status", workflowStatus(state.getStatus()));
-      report.put("terminated", terminated(state.getStatus()));
-      report.put("startTime", state.getStartTime());
-      report.put("endTime", state.getEndTime());
-      report.put("timeCost", state.getDurationMs());
-      List<NodeSnapshot> nodeSnapshots = snapshots.get(state.getNodeID());
-      report.put("snapshots", nodeSnapshots == null ? Collections.<NodeSnapshot>emptyList() : nodeSnapshots);
-      reports.put(state.getNodeID(), report);
+        limitedMap(inputs), limitedMap(outputs), data == null ? Collections.<String, Object>emptyMap()
+            : payloadLimiter.limit(data), branch, error, stackTrace));
+    while (nodeSnapshots.size() > options.getMaxSnapshotsPerNode()) {
+      nodeSnapshots.remove(0);
     }
-    return reports;
-  }
-
-  private Map<String, Object> workflowStatus(boolean done, boolean cancelled, Throwable error) {
-    long now = System.currentTimeMillis();
-    Map<String, Object> status = new LinkedHashMap<String, Object>();
-    status.put("status", error == null ? (cancelled ? "canceled" : (done ? "succeeded" : "processing")) : "failed");
-    status.put("terminated", done || cancelled || error != null);
-    status.put("startTime", workflowStartTime);
-    status.put("endTime", done || cancelled || error != null ? now : 0L);
-    status.put("timeCost", Math.max(0L, now - workflowStartTime));
-    return status;
-  }
-
-  private String workflowStatus(NodeRunState status) {
-    if (status == NodeRunState.RUNNING) {
-      return "processing";
-    }
-    if (status == NodeRunState.SUCCESS) {
-      return "succeeded";
-    }
-    if (status == NodeRunState.FAILED) {
-      return "failed";
-    }
-    return "pending";
-  }
-
-  private boolean terminated(NodeRunState status) {
-    return status == NodeRunState.SUCCESS || status == NodeRunState.FAILED;
-  }
-
-  private Map<String, Object> messages(Throwable error) {
-    Map<String, Object> messages = new LinkedHashMap<String, Object>();
-    messages.put("log", Collections.emptyList());
-    messages.put("info", Collections.emptyList());
-    messages.put("debug", Collections.emptyList());
-    messages.put("warning", Collections.emptyList());
-    List<Map<String, Object>> errors = new ArrayList<Map<String, Object>>();
-    if (error != null) {
-      Map<String, Object> message = new LinkedHashMap<String, Object>();
-      message.put("message", error.getMessage());
-      message.put("stackTrace", stackTrace(error));
-      message.put("timestamp", System.currentTimeMillis());
-      errors.add(message);
-    }
-    messages.put("error", errors);
-    return messages;
   }
 
   private Map<String, Object> copy(Map<String, Object> value) {
-    return value == null ? Collections.<String, Object>emptyMap() : new LinkedHashMap<String, Object>(value);
+    return Maps.copy(value);
   }
 
   @SuppressWarnings("unchecked")
@@ -281,12 +224,14 @@ public class ExecutionTrace {
     log.setDurationMs(durationMs);
     log.setInputSummary(inputSummary);
     log.setOutputSummary(outputSummary);
-    log.setInputDetail(inputDetail);
-    log.setOutputDetail(outputDetail);
-    log.setDataDetail(dataDetail);
+    log.setInputDetail(limitedMap(inputDetail));
+    log.setOutputDetail(limitedMap(outputDetail));
+    log.setDataDetail(payloadLimiter.limit(dataDetail));
     log.setStackTrace(stackTrace);
     logs.add(log);
     events.add(new ExecutionEvent(currentSequence, timestamp, taskID, nodeID, nodeType, eventType));
+    trim(logs, options.getMaxLogsPerTask());
+    trim(events, options.getMaxEventsPerTask());
   }
 
   private String summarize(Map<String, Object> value) {
@@ -308,18 +253,21 @@ public class ExecutionTrace {
 
   private String detail(Object value) {
     try {
-      return MAPPER.writeValueAsString(value == null ? Collections.emptyMap() : value);
+      return Jsons.toJson(value == null ? Collections.emptyMap() : value);
     } catch (Exception exception) {
       return String.valueOf(value);
     }
   }
 
-  private String stackTrace(Throwable throwable) {
-    if (throwable == null) {
-      return null;
+  @SuppressWarnings("unchecked")
+  private Map<String, Object> limitedMap(Map<String, Object> value) {
+    Object limited = payloadLimiter.limit(copy(value));
+    return limited instanceof Map ? (Map<String, Object>) limited : copy(value);
+  }
+
+  private <T> void trim(List<T> values, int maxSize) {
+    while (values.size() > maxSize) {
+      values.remove(0);
     }
-    StringWriter writer = new StringWriter();
-    throwable.printStackTrace(new PrintWriter(writer));
-    return writer.toString();
   }
 }

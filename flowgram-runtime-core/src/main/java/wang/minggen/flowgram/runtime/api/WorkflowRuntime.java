@@ -1,17 +1,11 @@
 package wang.minggen.flowgram.runtime.api;
 
-import wang.minggen.flowgram.runtime.domain.document.WorkflowDocument;
-import wang.minggen.flowgram.runtime.domain.document.WorkflowNode;
-import wang.minggen.flowgram.runtime.domain.state.WorkflowState;
+import wang.minggen.flowgram.runtime.core.RuntimeConstants;
 import wang.minggen.flowgram.runtime.domain.validation.ValidationResult;
 import wang.minggen.flowgram.runtime.domain.validation.WorkflowValidator;
-import wang.minggen.flowgram.runtime.core.RuntimeConstants;
 import wang.minggen.flowgram.runtime.exception.FlowRuntimeException;
 import wang.minggen.flowgram.runtime.exception.RuntimeErrorCode;
 import wang.minggen.flowgram.runtime.expression.ExpressionService;
-import wang.minggen.flowgram.runtime.node.ExecutionContext;
-import wang.minggen.flowgram.runtime.node.ExecutionResult;
-import wang.minggen.flowgram.runtime.node.NodeOutputResolver;
 import wang.minggen.flowgram.runtime.node.NodeExecutor;
 import wang.minggen.flowgram.runtime.node.builtin.AssignNodeExecutor;
 import wang.minggen.flowgram.runtime.node.builtin.CodeNodeExecutor;
@@ -22,16 +16,18 @@ import wang.minggen.flowgram.runtime.observability.CanvasState;
 import wang.minggen.flowgram.runtime.observability.ExecutionEvent;
 import wang.minggen.flowgram.runtime.observability.ExecutionLog;
 import wang.minggen.flowgram.runtime.observability.ExecutionTrace;
+import wang.minggen.flowgram.runtime.observability.ObservabilityOptions;
 import wang.minggen.flowgram.runtime.schema.WorkflowSchema;
-import wang.minggen.flowgram.runtime.schema.FlowGramNodeDataAdapter;
 import wang.minggen.flowgram.runtime.server.DebugServerConfig;
 import wang.minggen.flowgram.runtime.server.DebugServerInfo;
 import wang.minggen.flowgram.runtime.server.RuntimeDebugHttpServer;
+import wang.minggen.flowgram.runtime.util.RuntimeExecutors;
 
-import java.util.Collections;
+import java.io.Closeable;
+import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,30 +36,38 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 
 public class WorkflowRuntime {
-  private final Map<String, WorkflowTask> tasks = new ConcurrentHashMap<String, WorkflowTask>();
-  private final Map<String, NodeExecutor> executors;
   private final ExecutorService executorService;
   private final WorkflowValidator validator = new WorkflowValidator();
+  private final WorkflowTaskManager taskManager;
+  private final WorkflowExecutionEngine executionEngine;
   private final RuntimeDebugHttpServer debugHttpServer;
   private final DebugServerInfo serverInfo;
-  private final ExpressionService expressionService;
-  private final int maxExecutionSteps;
+  private final ObservabilityOptions observabilityOptions;
+  private final List<Closeable> closeables = new ArrayList<Closeable>();
 
   private WorkflowRuntime(ExecutorService executorService, Map<String, NodeExecutor> executors,
                           boolean debugServerEnabled, DebugServerConfig debugServerConfig,
-                          ExpressionService expressionService, int maxExecutionSteps) {
-    this.executorService = executorService == null ? Executors.newCachedThreadPool() : executorService;
-    this.executors = new ConcurrentHashMap<String, NodeExecutor>(executors);
-    this.expressionService = expressionService;
-    this.maxExecutionSteps = maxExecutionSteps <= 0
+                          ExpressionService expressionService, int maxExecutionSteps,
+                          TaskRetentionOptions taskRetentionOptions,
+                          ObservabilityOptions observabilityOptions) {
+    this.executorService = executorService == null
+        ? RuntimeExecutors.bounded("flowgram-runtime-worker", 4, 32, 1024)
+        : executorService;
+    this.taskManager = new WorkflowTaskManager(taskRetentionOptions);
+    this.observabilityOptions = observabilityOptions == null ? ObservabilityOptions.defaults() : observabilityOptions;
+    int executionSteps = maxExecutionSteps <= 0
         ? RuntimeConstants.DEFAULT_MAX_EXECUTION_STEPS
         : maxExecutionSteps;
+    this.executionEngine = new WorkflowExecutionEngine(
+        new ConcurrentHashMap<String, NodeExecutor>(executors),
+        expressionService,
+        executionSteps);
+    collectCloseables(executors.values());
     RuntimeDebugHttpServer server = null;
-    DebugServerInfo info = new DebugServerInfo(false, RuntimeConstants.LOCALHOST, RuntimeConstants.DEFAULT_DEBUG_SERVER_PORT);
+    DebugServerInfo info = new DebugServerInfo(false, RuntimeConstants.LOCALHOST,
+        RuntimeConstants.DEFAULT_DEBUG_SERVER_PORT);
     if (debugServerEnabled) {
       try {
         server = new RuntimeDebugHttpServer(this, debugServerConfig);
@@ -84,7 +88,7 @@ public class WorkflowRuntime {
 
   public String run(final TaskRunInput input) {
     final String taskID = UUID.randomUUID().toString();
-    final ExecutionTrace trace = new ExecutionTrace();
+    final ExecutionTrace trace = new ExecutionTrace(observabilityOptions);
     trace.init(input.getSchema());
     CompletableFuture<Map<String, Object>> processing =
         CompletableFuture.supplyAsync(new java.util.function.Supplier<Map<String, Object>>() {
@@ -95,19 +99,19 @@ public class WorkflowRuntime {
               throw new FlowRuntimeException(RuntimeErrorCode.SCHEMA_INVALID, validation.getErrors().toString());
             }
             try {
-              return execute(taskID, input, trace);
+              return executionEngine.execute(taskID, input, trace);
             } catch (Exception exception) {
               throw new CompletionException(exception);
             }
           }
         }, executorService);
-    tasks.put(taskID, new WorkflowTask(taskID, processing, trace, input.getInputs()));
+    taskManager.put(taskID, processing, trace, input.getInputs());
     return taskID;
   }
 
   public String runNode(final NodeRunInput input) {
     final String taskID = UUID.randomUUID().toString();
-    final ExecutionTrace trace = new ExecutionTrace();
+    final ExecutionTrace trace = new ExecutionTrace(observabilityOptions);
     trace.init(input.getSchema());
     CompletableFuture<Map<String, Object>> processing =
         CompletableFuture.supplyAsync(new java.util.function.Supplier<Map<String, Object>>() {
@@ -118,30 +122,22 @@ public class WorkflowRuntime {
               throw new FlowRuntimeException(RuntimeErrorCode.SCHEMA_INVALID, validation.getErrors().toString());
             }
             try {
-              return executeNode(taskID, input, trace);
+              return executionEngine.executeNode(taskID, input, trace);
             } catch (Exception exception) {
               throw new CompletionException(exception);
             }
           }
         }, executorService);
-    tasks.put(taskID, new WorkflowTask(taskID, processing, trace, input.getInputs()));
+    taskManager.put(taskID, processing, trace, input.getInputs());
     return taskID;
   }
 
   public Map<String, Object> awaitResult(String taskID, long timeoutMs) throws Exception {
-    WorkflowTask task = tasks.get(taskID);
-    if (task == null) {
-      return null;
-    }
-    return task.getProcessing().get(timeoutMs, TimeUnit.MILLISECONDS);
+    return taskManager.awaitResult(taskID, timeoutMs);
   }
 
   public Map<String, Object> result(String taskID) throws Exception {
-    WorkflowTask task = tasks.get(taskID);
-    if (task == null || !task.getProcessing().isDone()) {
-      return null;
-    }
-    return task.getProcessing().get();
+    return taskManager.result(taskID);
   }
 
   public ValidationResult validate(WorkflowSchema schema) {
@@ -149,78 +145,23 @@ public class WorkflowRuntime {
   }
 
   public TaskReport report(String taskID, long sinceVersion, long sinceSequence) {
-    WorkflowTask task = tasks.get(taskID);
-    Map<String, Object> flowGramReport = task == null
-        ? missingTaskReport(taskID, new IllegalArgumentException("Task not found: " + taskID))
-        : taskReport(taskID, task);
-    return new TaskReport(taskID, canvasState(taskID, sinceVersion), logs(taskID, sinceSequence),
-        events(taskID, sinceSequence), flowGramReport);
-  }
-
-  private Map<String, Object> taskReport(String taskID, WorkflowTask task) {
-    Map<String, Object> cachedFinalReport = task.finalReport();
-    if (cachedFinalReport != null) {
-      return cachedFinalReport;
-    }
-    boolean done = task.getProcessing().isDone();
-    boolean cancelled = task.getProcessing().isCancelled();
-    if (!done && !cancelled) {
-      return task.getTrace().report(taskID, task.getInputs(), null, false, false, null);
-    }
-    Map<String, Object> outputs = null;
-    Throwable error = null;
-    if (!cancelled) {
-      try {
-        outputs = task.getProcessing().get();
-      } catch (Exception exception) {
-        error = exception.getCause() == null ? exception : exception.getCause();
-      }
-    }
-    return task.finalReport(task.getTrace().report(taskID, task.getInputs(), outputs, done, cancelled, error));
-  }
-
-  private Map<String, Object> missingTaskReport(String taskID, Throwable error) {
-    long now = System.currentTimeMillis();
-    Map<String, Object> status = new LinkedHashMap<String, Object>();
-    status.put("status", "failed");
-    status.put("terminated", true);
-    status.put("startTime", now);
-    status.put("endTime", now);
-    status.put("timeCost", 0L);
-    Map<String, Object> message = new LinkedHashMap<String, Object>();
-    message.put("message", error == null ? "Task not found: " + taskID : error.getMessage());
-    message.put("timestamp", now);
-    Map<String, Object> messages = new LinkedHashMap<String, Object>();
-    messages.put("error", Collections.singletonList(message));
-    Map<String, Object> report = new LinkedHashMap<String, Object>();
-    report.put("id", taskID);
-    report.put("taskID", taskID);
-    report.put("inputs", Collections.emptyMap());
-    report.put("outputs", Collections.emptyMap());
-    report.put("workflowStatus", status);
-    report.put("reports", Collections.emptyMap());
-    report.put("messages", messages);
-    return report;
+    return taskManager.report(taskID, sinceVersion, sinceSequence);
   }
 
   public boolean cancel(String taskID) {
-    WorkflowTask task = tasks.get(taskID);
-    return task != null && task.getProcessing().cancel(true);
+    return taskManager.cancel(taskID);
   }
 
   public CanvasState canvasState(String taskID, long sinceVersion) {
-    WorkflowTask task = tasks.get(taskID);
-    return task == null ? null : task.getTrace().canvasState(taskID, sinceVersion);
+    return taskManager.canvasState(taskID, sinceVersion);
   }
 
   public List<ExecutionLog> logs(String taskID, long sinceSequence) {
-    WorkflowTask task = tasks.get(taskID);
-    return task == null ? Collections.<ExecutionLog>emptyList() : task.getTrace().logs(sinceSequence);
+    return taskManager.logs(taskID, sinceSequence);
   }
 
   public List<ExecutionEvent> events(String taskID, long sinceSequence) {
-    WorkflowTask task = tasks.get(taskID);
-    return task == null ? Collections.<ExecutionEvent>emptyList() : task.getTrace().events(sinceSequence);
+    return taskManager.events(taskID, sinceSequence);
   }
 
   public DebugServerInfo serverInfo() {
@@ -231,131 +172,27 @@ public class WorkflowRuntime {
     if (debugHttpServer != null) {
       debugHttpServer.stop();
     }
+    taskManager.clear();
+    closeExecutorResources();
     executorService.shutdownNow();
   }
 
-  private Map<String, Object> execute(String taskID, TaskRunInput input, ExecutionTrace trace) throws Exception {
-    WorkflowDocument document = WorkflowDocument.from(input.getSchema());
-    WorkflowNode node = document.getStart();
-    WorkflowState state = new WorkflowState();
-    state.init(input.getSchema());
-    Map<String, Object> current = input.getInputs() == null
-        ? new LinkedHashMap<String, Object>()
-        : new LinkedHashMap<String, Object>(input.getInputs());
-    int executedSteps = 0;
-    while (node != null) {
-      executedSteps++;
-      if (executedSteps > maxExecutionSteps) {
-        throw new FlowRuntimeException(RuntimeErrorCode.MAX_EXECUTION_STEPS_EXCEEDED,
-            "Max execution steps exceeded: " + maxExecutionSteps);
+  private void collectCloseables(Collection<NodeExecutor> executors) {
+    for (NodeExecutor executor : executors) {
+      if (executor instanceof Closeable) {
+        closeables.add((Closeable) executor);
       }
-      Map<String, Object> nodeInputs = new LinkedHashMap<String, Object>(current);
-      trace.nodeStart(taskID, node.getId(), node.getType(), nodeInputs, node.getData());
-      if (RuntimeConstants.NODE_END.equals(node.getType())) {
-        trace.nodeSuccess(taskID, node.getId(), node.getType(), current, current);
-        return current;
-      }
-      String nextPortID = null;
-      if (!RuntimeConstants.NODE_START.equals(node.getType())) {
-        try {
-          NodeExecutor executor = executors.get(node.getType());
-          if (executor == null) {
-            throw new FlowRuntimeException(RuntimeErrorCode.NODE_EXECUTOR_NOT_FOUND,
-                "No executor found for node type: " + node.getType());
-          }
-          ExecutionResult result = executor.execute(ExecutionContext.builder()
-              .taskID(taskID)
-              .nodeID(node.getId())
-              .nodeType(node.getType())
-              .nodeData(node.getData())
-              .inputs(current)
-              .state(state)
-              .expressionService(expressionService)
-              .build());
-          current = new LinkedHashMap<String, Object>(result.getOutputs());
-          current = NodeOutputResolver.applyDeclaredOutputs(node.getData(), current);
-          Object selectedNextPort = current.remove(RuntimeConstants.NEXT_PORT_ID);
-          nextPortID = selectedNextPort == null ? null : String.valueOf(selectedNextPort);
-          if (nextPortID == null) {
-            nextPortID = result.getBranch();
-          }
-        } catch (Exception exception) {
-          trace.nodeFailed(taskID, node.getId(), node.getType(), nodeInputs, node.getData(), exception);
-          throw exception;
-        }
-      }
-      storeNodeOutputs(state, node.getId(), current);
-      trace.nodeSuccess(taskID, node.getId(), node.getType(), nodeInputs, current, nextPortID, node.getData());
-      if (node.getNext().isEmpty()) {
-        return current;
-      }
-      WorkflowNode nextNode = nextPortID == null ? null : node.getNext(nextPortID);
-      node = nextNode == null ? node.getNext().get(0) : nextNode;
-    }
-    return current;
-  }
-
-  private Map<String, Object> executeNode(String taskID, NodeRunInput input, ExecutionTrace trace) throws Exception {
-    WorkflowDocument document = WorkflowDocument.from(input.getSchema());
-    WorkflowNode node = document.getNode(input.getNodeID());
-    if (node == null) {
-      throw new FlowRuntimeException(RuntimeErrorCode.NODE_NOT_FOUND, "Workflow node not found: " + input.getNodeID());
-    }
-    WorkflowState state = new WorkflowState();
-    state.init(input.getSchema());
-    Map<String, Object> current = input.getInputs() == null
-        ? new LinkedHashMap<String, Object>()
-        : new LinkedHashMap<String, Object>(input.getInputs());
-    Map<String, Object> nodeInputs = new LinkedHashMap<String, Object>(current);
-    trace.nodeStart(taskID, node.getId(), node.getType(), nodeInputs, node.getData());
-    try {
-      if (RuntimeConstants.NODE_START.equals(node.getType())) {
-        current = defaultsFromOutputs(node.getData(), current);
-      } else if (RuntimeConstants.NODE_END.equals(node.getType())) {
-        current = FlowGramNodeDataAdapter.resolveInputsValues(node.getData().get("inputsValues"), current, state,
-            expressionService);
-      } else {
-        NodeExecutor executor = executors.get(node.getType());
-        if (executor == null) {
-          throw new FlowRuntimeException(RuntimeErrorCode.NODE_EXECUTOR_NOT_FOUND,
-              "No executor found for node type: " + node.getType());
-        }
-        ExecutionResult result = executor.execute(ExecutionContext.builder()
-            .taskID(taskID)
-            .nodeID(node.getId())
-            .nodeType(node.getType())
-            .nodeData(node.getData())
-            .inputs(current)
-            .state(state)
-            .expressionService(expressionService)
-            .build());
-        current = new LinkedHashMap<String, Object>(result.getOutputs());
-        current = NodeOutputResolver.applyDeclaredOutputs(node.getData(), current);
-        current.remove(RuntimeConstants.NEXT_PORT_ID);
-        trace.nodeSuccess(taskID, node.getId(), node.getType(), nodeInputs, current, result.getBranch(), node.getData());
-        storeNodeOutputs(state, node.getId(), current);
-        return current;
-      }
-      trace.nodeSuccess(taskID, node.getId(), node.getType(), nodeInputs, current, null, node.getData());
-      storeNodeOutputs(state, node.getId(), current);
-      return current;
-    } catch (Exception exception) {
-      trace.nodeFailed(taskID, node.getId(), node.getType(), nodeInputs, node.getData(), exception);
-      throw exception;
     }
   }
 
-  private void storeNodeOutputs(WorkflowState state, String nodeID, Map<String, Object> outputs) {
-    if (state == null || outputs == null) {
-      return;
+  private void closeExecutorResources() {
+    for (Closeable closeable : closeables) {
+      try {
+        closeable.close();
+      } catch (IOException ignored) {
+        // shutdown should continue closing the remaining resources
+      }
     }
-    for (Map.Entry<String, Object> entry : outputs.entrySet()) {
-      state.setVariable(nodeID, entry.getKey(), entry.getValue(), null, null);
-    }
-  }
-
-  private Map<String, Object> defaultsFromOutputs(Map<String, Object> nodeData, Map<String, Object> fallback) {
-    return NodeOutputResolver.applyDeclaredOutputs(nodeData, fallback);
   }
 
   public static class Builder {
@@ -370,6 +207,8 @@ public class WorkflowRuntime {
     private String debugServerFlowEditorResourceRoot;
     private int maxExecutionSteps = RuntimeConstants.DEFAULT_MAX_EXECUTION_STEPS;
     private int scriptCacheSize = RuntimeConstants.DEFAULT_SCRIPT_CACHE_SIZE;
+    private TaskRetentionOptions taskRetentionOptions = TaskRetentionOptions.defaults();
+    private ObservabilityOptions observabilityOptions = ObservabilityOptions.defaults();
     private boolean registerDefaultExecutors = true;
     private final Map<String, NodeExecutor> executors = new ConcurrentHashMap<String, NodeExecutor>();
     private final Set<String> disabledExecutorTypes = new HashSet<String>();
@@ -381,6 +220,16 @@ public class WorkflowRuntime {
 
     public Builder executorService(ExecutorService executorService) {
       this.executorService = executorService;
+      return this;
+    }
+
+    public Builder taskRetentionOptions(TaskRetentionOptions taskRetentionOptions) {
+      this.taskRetentionOptions = taskRetentionOptions;
+      return this;
+    }
+
+    public Builder observabilityOptions(ObservabilityOptions observabilityOptions) {
+      this.observabilityOptions = observabilityOptions;
       return this;
     }
 
@@ -478,7 +327,7 @@ public class WorkflowRuntime {
           .flowEditorResourceRoot(debugServerFlowEditorResourceRoot)
           .build();
       return new WorkflowRuntime(executorService, executors, debugServerEnabled, debugConfig,
-          expressionService, maxExecutionSteps);
+          expressionService, maxExecutionSteps, taskRetentionOptions, observabilityOptions);
     }
 
     private void registerDefaultExecutor(NodeExecutor executor) {
