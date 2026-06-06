@@ -10,12 +10,12 @@
   font-size: 15px;
   display: flex;
   align-items: center;
+  gap: 4px;
 
   &-icon {
     transform: rotate(-90deg);
     transition: transform 0.2s;
     cursor: pointer;
-    margin-right: 4px;
 
     &-expanded {
       transform: rotate(0deg);
@@ -24,5 +24,15 @@
 
   &-tag {
     margin-left: 4px;
+  }
+
+  &-tools {
+    margin-left: auto;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+
+  &:hover &-tools {
+    opacity: 1;
   }
 }
