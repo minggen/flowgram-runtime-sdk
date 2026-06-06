@@ -28,11 +28,11 @@ export const formMeta: FormMeta<FlowNodeJSON> = {
   render: renderForm,
   validateTrigger: ValidateTrigger.onChange,
   validate: {
-    title: ({ value }: { value: string }) => (value ? undefined : 'Title is required'),
+    title: ({ value }: { value: string }) => (value ? undefined : '请输入标题'),
     'branch.*': ({ value }) => {
       const haveEmptyCondition =
         value.conditions.filter((item: any) => Object.keys(item.value).length === 0).length > 0;
-      if (haveEmptyCondition) return 'Condition is required';
+      if (haveEmptyCondition) return '请配置条件';
       return undefined;
     },
   },

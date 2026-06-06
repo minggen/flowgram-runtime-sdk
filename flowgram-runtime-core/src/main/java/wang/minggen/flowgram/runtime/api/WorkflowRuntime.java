@@ -11,6 +11,7 @@ import wang.minggen.flowgram.runtime.exception.RuntimeErrorCode;
 import wang.minggen.flowgram.runtime.expression.ExpressionService;
 import wang.minggen.flowgram.runtime.node.ExecutionContext;
 import wang.minggen.flowgram.runtime.node.ExecutionResult;
+import wang.minggen.flowgram.runtime.node.NodeOutputResolver;
 import wang.minggen.flowgram.runtime.node.NodeExecutor;
 import wang.minggen.flowgram.runtime.node.builtin.AssignNodeExecutor;
 import wang.minggen.flowgram.runtime.node.builtin.CodeNodeExecutor;
@@ -149,26 +150,57 @@ public class WorkflowRuntime {
 
   public TaskReport report(String taskID, long sinceVersion, long sinceSequence) {
     WorkflowTask task = tasks.get(taskID);
-    Map<String, Object> outputs = null;
-    Throwable error = null;
-    boolean done = false;
-    boolean cancelled = false;
-    if (task != null) {
-      done = task.getProcessing().isDone();
-      cancelled = task.getProcessing().isCancelled();
-      if (done && !cancelled) {
-        try {
-          outputs = task.getProcessing().get();
-        } catch (Exception exception) {
-          error = exception.getCause() == null ? exception : exception.getCause();
-        }
-      }
-    }
     Map<String, Object> flowGramReport = task == null
-        ? new LinkedHashMap<String, Object>()
-        : task.getTrace().report(taskID, task.getInputs(), outputs, done, cancelled, error);
+        ? missingTaskReport(taskID, new IllegalArgumentException("Task not found: " + taskID))
+        : taskReport(taskID, task);
     return new TaskReport(taskID, canvasState(taskID, sinceVersion), logs(taskID, sinceSequence),
         events(taskID, sinceSequence), flowGramReport);
+  }
+
+  private Map<String, Object> taskReport(String taskID, WorkflowTask task) {
+    Map<String, Object> cachedFinalReport = task.finalReport();
+    if (cachedFinalReport != null) {
+      return cachedFinalReport;
+    }
+    boolean done = task.getProcessing().isDone();
+    boolean cancelled = task.getProcessing().isCancelled();
+    if (!done && !cancelled) {
+      return task.getTrace().report(taskID, task.getInputs(), null, false, false, null);
+    }
+    Map<String, Object> outputs = null;
+    Throwable error = null;
+    if (!cancelled) {
+      try {
+        outputs = task.getProcessing().get();
+      } catch (Exception exception) {
+        error = exception.getCause() == null ? exception : exception.getCause();
+      }
+    }
+    return task.finalReport(task.getTrace().report(taskID, task.getInputs(), outputs, done, cancelled, error));
+  }
+
+  private Map<String, Object> missingTaskReport(String taskID, Throwable error) {
+    long now = System.currentTimeMillis();
+    Map<String, Object> status = new LinkedHashMap<String, Object>();
+    status.put("status", "failed");
+    status.put("terminated", true);
+    status.put("startTime", now);
+    status.put("endTime", now);
+    status.put("timeCost", 0L);
+    Map<String, Object> message = new LinkedHashMap<String, Object>();
+    message.put("message", error == null ? "Task not found: " + taskID : error.getMessage());
+    message.put("timestamp", now);
+    Map<String, Object> messages = new LinkedHashMap<String, Object>();
+    messages.put("error", Collections.singletonList(message));
+    Map<String, Object> report = new LinkedHashMap<String, Object>();
+    report.put("id", taskID);
+    report.put("taskID", taskID);
+    report.put("inputs", Collections.emptyMap());
+    report.put("outputs", Collections.emptyMap());
+    report.put("workflowStatus", status);
+    report.put("reports", Collections.emptyMap());
+    report.put("messages", messages);
+    return report;
   }
 
   public boolean cancel(String taskID) {
@@ -241,13 +273,14 @@ public class WorkflowRuntime {
               .expressionService(expressionService)
               .build());
           current = new LinkedHashMap<String, Object>(result.getOutputs());
+          current = NodeOutputResolver.applyDeclaredOutputs(node.getData(), current);
           Object selectedNextPort = current.remove(RuntimeConstants.NEXT_PORT_ID);
           nextPortID = selectedNextPort == null ? null : String.valueOf(selectedNextPort);
           if (nextPortID == null) {
             nextPortID = result.getBranch();
           }
         } catch (Exception exception) {
-          trace.nodeFailed(taskID, node.getId(), node.getType(), exception);
+          trace.nodeFailed(taskID, node.getId(), node.getType(), nodeInputs, node.getData(), exception);
           throw exception;
         }
       }
@@ -297,6 +330,7 @@ public class WorkflowRuntime {
             .expressionService(expressionService)
             .build());
         current = new LinkedHashMap<String, Object>(result.getOutputs());
+        current = NodeOutputResolver.applyDeclaredOutputs(node.getData(), current);
         current.remove(RuntimeConstants.NEXT_PORT_ID);
         trace.nodeSuccess(taskID, node.getId(), node.getType(), nodeInputs, current, result.getBranch(), node.getData());
         storeNodeOutputs(state, node.getId(), current);
@@ -306,7 +340,7 @@ public class WorkflowRuntime {
       storeNodeOutputs(state, node.getId(), current);
       return current;
     } catch (Exception exception) {
-      trace.nodeFailed(taskID, node.getId(), node.getType(), exception);
+      trace.nodeFailed(taskID, node.getId(), node.getType(), nodeInputs, node.getData(), exception);
       throw exception;
     }
   }
@@ -320,21 +354,8 @@ public class WorkflowRuntime {
     }
   }
 
-  @SuppressWarnings("unchecked")
   private Map<String, Object> defaultsFromOutputs(Map<String, Object> nodeData, Map<String, Object> fallback) {
-    Map<String, Object> outputs = new LinkedHashMap<String, Object>(fallback);
-    Object schema = FlowGramNodeDataAdapter.read(nodeData, "outputs.properties");
-    if (schema instanceof Map) {
-      for (Map.Entry<?, ?> entry : ((Map<?, ?>) schema).entrySet()) {
-        if (!outputs.containsKey(String.valueOf(entry.getKey())) && entry.getValue() instanceof Map) {
-          Object defaultValue = ((Map<String, Object>) entry.getValue()).get("default");
-          if (defaultValue != null) {
-            outputs.put(String.valueOf(entry.getKey()), defaultValue);
-          }
-        }
-      }
-    }
-    return outputs;
+    return NodeOutputResolver.applyDeclaredOutputs(nodeData, fallback);
   }
 
   public static class Builder {

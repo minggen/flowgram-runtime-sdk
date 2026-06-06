@@ -26,6 +26,24 @@ import { WorkflowNodeType } from '../../../nodes';
 
 const SYNC_TASK_REPORT_INTERVAL = 500;
 
+const TERMINATED_WORKFLOW_STATUSES = new Set<string>([
+  WorkflowStatus.Succeeded,
+  WorkflowStatus.Failed,
+  WorkflowStatus.Cancelled,
+]);
+
+const isWorkflowTerminated = (workflowStatus?: IReport['workflowStatus']): boolean => {
+  if (!workflowStatus) {
+    return false;
+  }
+  return (
+    workflowStatus.terminated === true || TERMINATED_WORKFLOW_STATUSES.has(workflowStatus.status)
+  );
+};
+
+const isWorkflowSucceeded = (workflowStatus?: IReport['workflowStatus']): boolean =>
+  workflowStatus?.status === WorkflowStatus.Succeeded;
+
 interface NodeRunningStatus {
   nodeID: string;
   status: WorkflowStatus;
@@ -47,6 +65,8 @@ export class WorkflowRuntimeService {
   private taskID?: string;
 
   private syncTaskReportIntervalID?: ReturnType<typeof setInterval>;
+
+  private syncingTaskReport = false;
 
   private reportEmitter = new Emitter<NodeReport>();
 
@@ -79,7 +99,7 @@ export class WorkflowRuntimeService {
     const isFormValid = await this.validateForm();
     if (!isFormValid) {
       this.resultEmitter.fire({
-        errors: ['Form validation failed'],
+        errors: ['表单校验失败'],
       });
       return;
     }
@@ -94,7 +114,7 @@ export class WorkflowRuntimeService {
     });
     if (!validateResult?.valid) {
       this.resultEmitter.fire({
-        errors: validateResult?.errors ?? ['Internal Server Error'],
+        errors: validateResult?.errors ?? ['服务端内部错误'],
       });
       return;
     }
@@ -114,14 +134,15 @@ export class WorkflowRuntimeService {
     }
     if (!taskID) {
       this.resultEmitter.fire({
-        errors: ['Task run failed'],
+        errors: ['任务运行失败'],
       });
       return;
     }
     this.taskID = taskID;
     this.syncTaskReportIntervalID = setInterval(() => {
-      this.syncTaskReport();
+      void this.syncTaskReport();
     }, SYNC_TASK_REPORT_INTERVAL);
+    void this.syncTaskReport();
     return this.taskID;
   }
 
@@ -133,7 +154,7 @@ export class WorkflowRuntimeService {
     const isFormValid = await node?.form?.validate();
     if (isFormValid === false) {
       this.resultEmitter.fire({
-        errors: ['Form validation failed'],
+        errors: ['表单校验失败'],
       });
       return;
     }
@@ -158,14 +179,15 @@ export class WorkflowRuntimeService {
     }
     if (!taskID) {
       this.resultEmitter.fire({
-        errors: ['Node run failed'],
+        errors: ['节点运行失败'],
       });
       return;
     }
     this.taskID = taskID;
     this.syncTaskReportIntervalID = setInterval(() => {
-      this.syncTaskReport();
+      void this.syncTaskReport();
     }, SYNC_TASK_REPORT_INTERVAL);
+    void this.syncTaskReport();
     return this.taskID;
   }
 
@@ -173,9 +195,16 @@ export class WorkflowRuntimeService {
     if (!this.taskID) {
       return;
     }
-    await this.runtimeClient.TaskCancel({
-      taskID: this.taskID,
-    });
+    const taskID = this.taskID;
+    try {
+      await this.runtimeClient.TaskCancel({
+        taskID,
+      });
+    } finally {
+      if (this.taskID === taskID) {
+        this.stopTaskReportSync();
+      }
+    }
   }
 
   private async validateForm(): Promise<boolean> {
@@ -192,36 +221,62 @@ export class WorkflowRuntimeService {
     this.runningNodes = [];
     if (this.syncTaskReportIntervalID) {
       clearInterval(this.syncTaskReportIntervalID);
+      this.syncTaskReportIntervalID = undefined;
     }
+    this.syncingTaskReport = false;
     this.resetEmitter.fire({});
   }
 
   private async syncTaskReport(): Promise<void> {
-    if (!this.taskID) {
+    if (!this.taskID || this.syncingTaskReport) {
       return;
     }
-    const report = await this.runtimeClient.TaskReport({
-      taskID: this.taskID,
-    });
-    if (!report) {
-      clearInterval(this.syncTaskReportIntervalID);
-      console.error('Sync task report failed');
+    const taskID = this.taskID;
+    this.syncingTaskReport = true;
+    let report: IReport | undefined;
+    try {
+      report = await this.runtimeClient.TaskReport({ taskID });
+    } catch (error) {
+      console.error('Sync task report failed', error);
+    } finally {
+      this.syncingTaskReport = false;
+    }
+    if (!this.taskID || this.taskID !== taskID) {
       return;
     }
-    const { workflowStatus, inputs, outputs, messages } = report;
-    if (workflowStatus.terminated) {
-      clearInterval(this.syncTaskReportIntervalID);
-      if (Object.keys(outputs).length > 0) {
+    if (!report?.workflowStatus) {
+      this.stopTaskReportSync();
+      this.resultEmitter.fire({
+        errors: ['同步运行报告失败'],
+      });
+      return;
+    }
+    const { workflowStatus, inputs = {}, outputs = {}, messages } = report;
+    this.updateReport(report);
+    if (isWorkflowTerminated(workflowStatus)) {
+      this.stopTaskReportSync();
+      if (isWorkflowSucceeded(workflowStatus) || Object.keys(outputs || {}).length > 0) {
         this.resultEmitter.fire({ result: { inputs, outputs } });
       } else {
+        const errorMessages = messages?.error?.map((message) =>
+          message.nodeID ? `${message.nodeID}: ${message.message}` : message.message
+        );
         this.resultEmitter.fire({
-          errors: messages?.error?.map((message) =>
-            message.nodeID ? `${message.nodeID}: ${message.message}` : message.message
-          ),
+          errors: errorMessages?.length ? errorMessages : ['任务运行失败'],
         });
       }
     }
-    this.updateReport(report);
+  }
+
+  private stopTaskReportSync(): void {
+    if (this.syncTaskReportIntervalID) {
+      clearInterval(this.syncTaskReportIntervalID);
+      this.syncTaskReportIntervalID = undefined;
+    }
+    this.taskID = undefined;
+    this.syncingTaskReport = false;
+    this.runningNodes = [];
+    this.document.linesManager.forceUpdate();
   }
 
   private updateReport(report: IReport): void {

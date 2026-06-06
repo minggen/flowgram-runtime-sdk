@@ -22,8 +22,7 @@ export const EndNodeRegistry: FlowNodeRegistry = {
   },
   info: {
     icon: iconEnd,
-    description:
-      'The final node of the workflow, used to return the result information after the workflow is run.',
+    description: '流程结束节点，用于整理并返回流程运行结果。',
   },
   /**
    * Render node via formMeta

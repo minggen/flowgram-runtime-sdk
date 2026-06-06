@@ -11,7 +11,7 @@
 import { FlowNodeRegistry } from '../typings';
 import { VariableNodeRegistry } from './variable';
 import { StartNodeRegistry } from './start';
-import { MultiConditionNodeRegistry } from './multi-condition';
+import { ConditionJudgementNodeRegistry } from './multi-condition';
 import { LoopNodeRegistry } from './loop';
 import { LLMNodeRegistry } from './llm';
 import { HTTPNodeRegistry } from './http';
@@ -40,5 +40,5 @@ export const nodeRegistries: FlowNodeRegistry[] = [
   BreakNodeRegistry,
   VariableNodeRegistry,
   GroupNodeRegistry,
-  MultiConditionNodeRegistry,
+  ConditionJudgementNodeRegistry,
 ];

@@ -62,15 +62,15 @@ export const NodeStatusRender: FC<NodeStatusRenderProps> = ({ report }) => {
   const renderDesc = () => {
     const getDesc = () => {
       if (isNodeProcessing) {
-        return 'Running';
+        return '运行中';
       } else if (isNodePending) {
-        return 'Run terminated';
+        return '未运行';
       } else if (isNodeSucceed) {
-        return 'Succeed';
+        return '成功';
       } else if (isNodeFailed) {
-        return 'Failed';
+        return '失败';
       } else if (isNodeCancelled) {
-        return 'Cancelled';
+        return '已取消';
       }
     };
 
@@ -89,7 +89,7 @@ export const NodeStatusRender: FC<NodeStatusRenderProps> = ({ report }) => {
       return null;
     }
 
-    const count = <p className={styles.count}>Total: {snapshots.length}</p>;
+    const count = <p className={styles.count}>共 {snapshots.length} 次</p>;
 
     if (snapshots.length <= displayCount) {
       return (

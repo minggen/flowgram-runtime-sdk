@@ -3,14 +3,8 @@
  * SPDX-License-Identifier: MIT
  */
 
-import { IFlowConstantRefValue } from '@flowgram.ai/runtime-interface';
 import { FlowNodeJSON } from '@flowgram.ai/free-layout-editor';
-import { IFlowRefValue, IFlowTemplateValue, IJsonSchema } from '@flowgram.ai/form-materials';
-
-interface HTTPObjectSource {
-  mode: 'fields' | 'ref';
-  ref?: IFlowRefValue;
-}
+import { IFlowTemplateValue, IJsonSchema } from '@flowgram.ai/form-materials';
 
 export interface HTTPNodeJSON extends FlowNodeJSON {
   data: {
@@ -20,21 +14,21 @@ export interface HTTPNodeJSON extends FlowNodeJSON {
       method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | 'HEAD';
       url: IFlowTemplateValue;
     };
-    headersSource?: HTTPObjectSource;
-    headers: IJsonSchema<'object'>;
-    headersValues: Record<string, IFlowConstantRefValue>;
-    paramsSource?: HTTPObjectSource;
-    params: IJsonSchema<'object'>;
-    paramsValues: Record<string, IFlowConstantRefValue>;
+    headersText: IFlowTemplateValue;
+    paramsText: IFlowTemplateValue;
     body: {
       bodyType: 'none' | 'form-data' | 'x-www-form-urlencoded' | 'raw-text' | 'JSON';
-      source?: HTTPObjectSource;
-      json?: IFlowTemplateValue;
-      formData?: IJsonSchema<'object'>;
-      formDataValues?: Record<string, IFlowConstantRefValue>;
-      rawText?: IFlowTemplateValue;
-      xWwwFormUrlencoded?: IJsonSchema<'object'>;
-      xWwwFormUrlencodedValues?: Record<string, IFlowConstantRefValue>;
+      content?: IFlowTemplateValue;
+    };
+    advanced?: {
+      preProcessScript?: {
+        language: 'magic-script';
+        content: string;
+      };
+      postProcessScript?: {
+        language: 'magic-script';
+        content: string;
+      };
     };
     timeout: {
       retryTimes: number;

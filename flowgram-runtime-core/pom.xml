@@ -35,6 +35,11 @@
       <artifactId>slf4j-api</artifactId>
     </dependency>
     <dependency>
+      <groupId>org.apache.httpcomponents</groupId>
+      <artifactId>httpclient</artifactId>
+      <version>4.5.14</version>
+    </dependency>
+    <dependency>
       <groupId>org.ssssssss</groupId>
       <artifactId>magic-script</artifactId>
       <version>1.9.0</version>

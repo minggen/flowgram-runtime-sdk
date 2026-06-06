@@ -154,9 +154,13 @@ public class RuntimeDebugHttpServer {
         if (!require(exchange, RuntimeConstants.HTTP_GET)) {
           return;
         }
-        Map<String, String> query = query(exchange);
-        write(exchange, runtime.report(query.get("taskID"), parseLong(query.get("sinceVersion")),
-            parseLong(query.get("sinceSequence"))));
+        try {
+          Map<String, String> query = query(exchange);
+          write(exchange, runtime.report(query.get("taskID"), parseLong(query.get("sinceVersion")),
+              parseLong(query.get("sinceSequence"))));
+        } catch (Exception exception) {
+          writeError(exchange, RuntimeConstants.HTTP_INTERNAL_ERROR, exception.getMessage());
+        }
       }
     });
     server.createContext(path(RuntimeConstants.API_ENDPOINT_CANCEL), new HttpHandler() {

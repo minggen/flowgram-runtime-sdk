@@ -14,8 +14,7 @@ export const LLMNodeRegistry: FlowNodeRegistry = {
   type: WorkflowNodeType.LLM,
   info: {
     icon: iconLLM,
-    description:
-      'Call the large language model and use variables and prompt words to generate responses.',
+    description: '调用大模型，根据提示词和变量生成响应。',
   },
   meta: {
     size: {

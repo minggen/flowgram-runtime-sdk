@@ -78,7 +78,7 @@ export class PasteShortcut implements ShortcutsHandler {
     const nodes = this.apply(data);
     if (nodes.length > 0) {
       Toast.success({
-        content: 'Copy successfully',
+        content: '粘贴成功',
         showClose: false,
       });
       // wait for nodes to render - 等待节点渲染

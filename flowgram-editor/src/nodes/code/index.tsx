@@ -26,7 +26,7 @@ export const CodeNodeRegistry: FlowNodeRegistry = {
   type: WorkflowNodeType.Code,
   info: {
     icon: iconCode,
-    description: 'Run the Script',
+    description: '执行 MagicScript 脚本，可读取输入并输出结构化结果。',
   },
   meta: {
     size: {

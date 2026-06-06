@@ -75,9 +75,10 @@ function migrateConditionJudgementData(data: FlowDocumentJSON): FlowDocumentJSON
           ...node,
           data: {
             ...node.data,
-            title: node.data.title === 'Condition' || node.data.title === '条件分支'
-              ? '条件判断'
-              : node.data.title,
+            title:
+              node.data.title === 'Condition' || node.data.title === '条件分支'
+                ? '条件判断'
+                : node.data.title,
           },
         };
       }
@@ -85,9 +86,10 @@ function migrateConditionJudgementData(data: FlowDocumentJSON): FlowDocumentJSON
         ...node,
         data: {
           ...node.data,
-          title: node.data.title === 'Condition' || node.data.title === '条件分支'
-            ? '条件判断'
-            : node.data.title,
+          title:
+            node.data.title === 'Condition' || node.data.title === '条件分支'
+              ? '条件判断'
+              : node.data.title,
           branch: legacyConditions.map((condition: any, index: number) => ({
             key: condition.key || `branch_${index + 1}`,
             name: condition.name || `分支 ${index + 1}`,

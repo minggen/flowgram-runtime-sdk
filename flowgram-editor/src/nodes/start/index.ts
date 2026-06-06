@@ -23,8 +23,7 @@ export const StartNodeRegistry: FlowNodeRegistry = {
   },
   info: {
     icon: iconStart,
-    description:
-      'The starting node of the workflow, used to set the information needed to initiate the workflow.',
+    description: '流程开始节点，用于定义启动流程需要的输入参数。',
   },
   /**
    * Render node via formMeta

@@ -1,5 +1,6 @@
 package wang.minggen.flowgram.runtime.observability;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import wang.minggen.flowgram.runtime.schema.WorkflowNodeSchema;
 import wang.minggen.flowgram.runtime.schema.WorkflowSchema;
 
@@ -16,6 +17,7 @@ import java.util.logging.Logger;
 
 public class ExecutionTrace {
   private static final Logger LOGGER = Logger.getLogger(ExecutionTrace.class.getName());
+  private static final ObjectMapper MAPPER = new ObjectMapper();
 
   private final AtomicLong sequence = new AtomicLong();
   private final AtomicLong version = new AtomicLong();
@@ -55,9 +57,9 @@ public class ExecutionTrace {
     String inputSummary = summarize(inputs);
     String dataSummary = summarizeObject(data);
     append(taskID, nodeID, nodeType, "NODE_START", "Node started", null,
-        "INFO", 0L, inputSummary, null, null);
+        "INFO", 0L, inputSummary, null, copy(inputs), null, copyObject(data), null);
     LOGGER.info("flowgram node start taskID=" + taskID + " nodeID=" + nodeID + " nodeType=" + nodeType
-        + " inputs=" + inputSummary + " data=" + dataSummary);
+        + " inputs=" + detail(inputs) + " data=" + dataSummary + " dataDetail=" + detail(data));
   }
 
   public synchronized void nodeSuccess(String taskID, String nodeID, String nodeType) {
@@ -81,26 +83,33 @@ public class ExecutionTrace {
     String inputSummary = summarize(inputs);
     String outputSummary = summarize(outputs);
     append(taskID, nodeID, nodeType, "NODE_SUCCESS", "Node succeeded", null,
-        "INFO", state.getDurationMs(), inputSummary, outputSummary, null);
+        "INFO", state.getDurationMs(), inputSummary, outputSummary, copy(inputs), copy(outputs), copyObject(data),
+        null);
     LOGGER.info("flowgram node success taskID=" + taskID + " nodeID=" + nodeID + " nodeType=" + nodeType
-        + " durationMs=" + state.getDurationMs() + " branch=" + branch + " inputs=" + inputSummary
-        + " outputs=" + outputSummary);
+        + " durationMs=" + state.getDurationMs() + " branch=" + branch + " inputs=" + detail(inputs)
+        + " outputs=" + detail(outputs));
   }
 
   public synchronized void nodeFailed(String taskID, String nodeID, String nodeType, Throwable throwable) {
+    nodeFailed(taskID, nodeID, nodeType, null, null, throwable);
+  }
+
+  public synchronized void nodeFailed(String taskID, String nodeID, String nodeType,
+                                      Map<String, Object> inputs, Object data, Throwable throwable) {
     CanvasNodeState state = nodeState(nodeID, nodeType);
     state.setStatus(NodeRunState.FAILED);
     state.setEndTime(System.currentTimeMillis());
     state.setDurationMs(Math.max(0L, state.getEndTime() - state.getStartTime()));
     state.setErrorMessage(throwable == null ? null : throwable.getMessage());
     String stackTrace = stackTrace(throwable);
-    addSnapshot(nodeID, null, null, null, null, state.getErrorMessage(), stackTrace);
+    addSnapshot(nodeID, inputs, null, null, data, state.getErrorMessage(), stackTrace);
     version.incrementAndGet();
+    String inputSummary = summarize(inputs);
     append(taskID, nodeID, nodeType, "NODE_FAILED", "Node failed", state.getErrorMessage(),
-        "ERROR", state.getDurationMs(), null, null, stackTrace);
+        "ERROR", state.getDurationMs(), inputSummary, null, copy(inputs), null, copyObject(data), stackTrace);
     LOGGER.log(Level.SEVERE, "flowgram node failed taskID=" + taskID + " nodeID=" + nodeID
         + " nodeType=" + nodeType + " durationMs=" + state.getDurationMs()
-        + " error=" + state.getErrorMessage(), throwable);
+        + " inputs=" + detail(inputs) + " data=" + detail(data) + " error=" + state.getErrorMessage(), throwable);
   }
 
   public synchronized CanvasState canvasState(String taskID, long sinceVersion) {
@@ -247,12 +256,22 @@ public class ExecutionTrace {
     return value == null ? Collections.<String, Object>emptyMap() : new LinkedHashMap<String, Object>(value);
   }
 
+  @SuppressWarnings("unchecked")
+  private Object copyObject(Object value) {
+    if (value instanceof Map) {
+      return copy((Map<String, Object>) value);
+    }
+    return value == null ? Collections.<String, Object>emptyMap() : value;
+  }
+
   private void append(String taskID, String nodeID, String nodeType, String eventType, String message, String errorMessage) {
-    append(taskID, nodeID, nodeType, eventType, message, errorMessage, "INFO", 0L, null, null, null);
+    append(taskID, nodeID, nodeType, eventType, message, errorMessage, "INFO", 0L, null, null, null, null, null, null);
   }
 
   private void append(String taskID, String nodeID, String nodeType, String eventType, String message, String errorMessage,
-                      String level, long durationMs, String inputSummary, String outputSummary, String stackTrace) {
+                      String level, long durationMs, String inputSummary, String outputSummary,
+                      Map<String, Object> inputDetail, Map<String, Object> outputDetail, Object dataDetail,
+                      String stackTrace) {
     long currentSequence = sequence.incrementAndGet();
     long timestamp = System.currentTimeMillis();
     ExecutionLog log = new ExecutionLog(currentSequence, timestamp, taskID, nodeID, nodeType, eventType, message, errorMessage);
@@ -262,6 +281,9 @@ public class ExecutionTrace {
     log.setDurationMs(durationMs);
     log.setInputSummary(inputSummary);
     log.setOutputSummary(outputSummary);
+    log.setInputDetail(inputDetail);
+    log.setOutputDetail(outputDetail);
+    log.setDataDetail(dataDetail);
     log.setStackTrace(stackTrace);
     logs.add(log);
     events.add(new ExecutionEvent(currentSequence, timestamp, taskID, nodeID, nodeType, eventType));
@@ -282,6 +304,14 @@ public class ExecutionTrace {
       return summarize((Map<String, Object>) value);
     }
     return String.valueOf(value);
+  }
+
+  private String detail(Object value) {
+    try {
+      return MAPPER.writeValueAsString(value == null ? Collections.emptyMap() : value);
+    } catch (Exception exception) {
+      return String.valueOf(value);
+    }
   }
 
   private String stackTrace(Throwable throwable) {

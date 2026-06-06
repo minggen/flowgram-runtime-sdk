@@ -60,15 +60,6 @@ export function FormHeader() {
     <Header>
       {getIcon(node)}
       <TitleInput readonly={readonly} updateTitleEdit={updateTitleEdit} titleEdit={titleEdit} />
-      {node.renderData.expandable && !isSidebar && (
-        <Button
-          type="primary"
-          icon={expanded ? <IconSmallTriangleDown /> : <IconSmallTriangleLeft />}
-          size="small"
-          theme="borderless"
-          onClick={handleExpand}
-        />
-      )}
       {readonly ? undefined : (
         <Operators>
           {![
@@ -76,7 +67,7 @@ export function FormHeader() {
             WorkflowNodeType.BlockStart,
             WorkflowNodeType.BlockEnd,
           ].includes(node.flowNodeType as WorkflowNodeType) && (
-            <Tooltip content="Run node">
+            <Tooltip content="运行节点">
               <Button
                 type="primary"
                 icon={<IconPlay size="small" />}
@@ -88,6 +79,15 @@ export function FormHeader() {
           )}
           <NodeMenu node={node} deleteNode={handleDelete} updateTitleEdit={updateTitleEdit} />
         </Operators>
+      )}
+      {node.renderData.expandable && !isSidebar && (
+        <Button
+          type="primary"
+          icon={expanded ? <IconSmallTriangleDown /> : <IconSmallTriangleLeft />}
+          size="small"
+          theme="borderless"
+          onClick={handleExpand}
+        />
       )}
       {isSidebar && (
         <Button

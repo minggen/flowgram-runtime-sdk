@@ -15,7 +15,7 @@ import iconCondition from '../../assets/icon-condition.svg';
 import { formMeta } from './form-meta';
 
 let index = 0;
-export const MultiConditionNodeRegistry: FlowNodeRegistry = {
+export const ConditionJudgementNodeRegistry: FlowNodeRegistry = {
   type: WorkflowNodeType.Condition,
   info: {
     icon: iconCondition,

@@ -41,7 +41,7 @@ export class WorkflowRuntimeServerClient implements IRuntimeClient {
   public async [FlowGramAPIName.TaskRun](input: TaskRunInput): Promise<TaskRunOutput | undefined> {
     return this.request<TaskRunOutput>('/runtime/run', TaskRunDefine.method, {
       body: input,
-      errorMessage: 'TaskRun failed',
+      errorMessage: '任务运行接口调用失败',
     });
   }
 
@@ -50,7 +50,7 @@ export class WorkflowRuntimeServerClient implements IRuntimeClient {
   ): Promise<TaskReportOutput | undefined> {
     return this.request<TaskReportOutput>('/runtime/report', TaskReportDefine.method, {
       queryParams: { taskID: input.taskID },
-      errorMessage: 'TaskReport failed',
+      errorMessage: '任务报告接口调用失败',
     });
   }
 
@@ -59,7 +59,7 @@ export class WorkflowRuntimeServerClient implements IRuntimeClient {
   ): Promise<TaskResultOutput | undefined> {
     return this.request<TaskResultOutput>('/runtime/result', TaskResultDefine.method, {
       queryParams: { taskID: input.taskID },
-      errorMessage: 'TaskResult failed',
+      errorMessage: '任务结果接口调用失败',
     });
   }
 
@@ -69,7 +69,7 @@ export class WorkflowRuntimeServerClient implements IRuntimeClient {
       TaskCancelDefine.method,
       {
         body: input,
-        errorMessage: 'TaskCancel failed',
+        errorMessage: '取消任务接口调用失败',
         fallbackValue: { success: false },
       }
     );
@@ -81,14 +81,14 @@ export class WorkflowRuntimeServerClient implements IRuntimeClient {
   ): Promise<TaskValidateOutput | undefined> {
     return this.request<TaskValidateOutput>('/runtime/validate', TaskValidateDefine.method, {
       body: input,
-      errorMessage: 'TaskValidate failed',
+      errorMessage: '任务校验接口调用失败',
     });
   }
 
   public async NodeRun(input: NodeRunInput): Promise<NodeRunOutput | undefined> {
     return this.request<NodeRunOutput>('/runtime/node/run', 'POST', {
       body: input,
-      errorMessage: 'NodeRun failed',
+      errorMessage: '节点运行接口调用失败',
     });
   }
 

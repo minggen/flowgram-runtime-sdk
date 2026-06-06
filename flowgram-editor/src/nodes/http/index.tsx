@@ -16,7 +16,7 @@ export const HTTPNodeRegistry: FlowNodeRegistry = {
   type: WorkflowNodeType.HTTP,
   info: {
     icon: iconHTTP,
-    description: 'Call the HTTP API',
+    description: '发起 HTTP 请求，支持配置 URL、headers、params 和 body。',
   },
   meta: {
     size: {
@@ -33,19 +33,30 @@ export const HTTPNodeRegistry: FlowNodeRegistry = {
         api: {
           method: 'GET',
         },
+        headersText: {
+          type: 'template',
+          content: '{}',
+        },
+        paramsText: {
+          type: 'template',
+          content: '{}',
+        },
         body: {
-          bodyType: 'JSON',
-          source: {
-            mode: 'fields',
+          bodyType: 'none',
+          content: {
+            type: 'template',
+            content: '',
           },
         },
-        headersSource: {
-          mode: 'fields',
-        },
-        headers: {},
-        params: {},
-        paramsSource: {
-          mode: 'fields',
+        advanced: {
+          preProcessScript: {
+            language: 'magic-script',
+            content: '',
+          },
+          postProcessScript: {
+            language: 'magic-script',
+            content: '',
+          },
         },
         outputs: {
           type: 'object',
@@ -53,6 +64,10 @@ export const HTTPNodeRegistry: FlowNodeRegistry = {
             body: { type: 'string' },
             headers: { type: 'object' },
             statusCode: { type: 'integer' },
+            request: { type: 'object' },
+            response: { type: 'object' },
+            preProcessResult: { type: 'object' },
+            postProcessResult: { type: 'object' },
           },
         },
       },

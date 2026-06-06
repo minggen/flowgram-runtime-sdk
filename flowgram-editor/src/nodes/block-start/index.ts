@@ -31,7 +31,7 @@ export const BlockStartNodeRegistry: FlowNodeRegistry = {
   },
   info: {
     icon: iconStart,
-    description: 'The starting node of the block.',
+    description: '块开始节点，用于标记子流程入口。',
   },
   /**
    * Render node via formMeta

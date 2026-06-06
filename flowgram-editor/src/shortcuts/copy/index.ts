@@ -259,14 +259,13 @@ export class CopyShortcut implements ShortcutsHandler {
       )
     ) {
       Toast.warning({
-        content:
-          'The Start/End node cannot be duplicated, other nodes have been copied to the clipboard',
+        content: '开始/结束节点不能复制，其他节点已复制到剪贴板',
         showClose: false,
       });
       return;
     }
     Toast.success({
-      content: 'Nodes have been copied to the clipboard',
+      content: '节点已复制到剪贴板',
       showClose: false,
     });
     return;

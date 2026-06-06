@@ -1,8 +1,9 @@
 package wang.minggen.flowgram.runtime.observability;
 
-import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
+import java.util.Map;
 
 @Data
 @NoArgsConstructor
@@ -21,6 +22,9 @@ public class ExecutionLog {
   private long durationMs;
   private String inputSummary;
   private String outputSummary;
+  private Map<String, Object> inputDetail;
+  private Map<String, Object> outputDetail;
+  private Object dataDetail;
   private String stackTrace;
 
   public ExecutionLog(long sequence, long timestamp, String taskID, String nodeID, String nodeType,

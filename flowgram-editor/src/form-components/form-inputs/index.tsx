@@ -11,6 +11,10 @@ import { Feedback } from '../feedback';
 import { JsonSchema } from '../../typings';
 import { useNodeRenderContext } from '../../hooks';
 
+const MULTILINE_EDITOR_OPTIONS = {
+  minHeight: 120,
+};
+
 export function FormInputs() {
   const { readonly } = useNodeRenderContext();
 
@@ -43,6 +47,7 @@ export function FormInputs() {
                       value={field.value}
                       onChange={field.onChange}
                       readonly={readonly}
+                      options={MULTILINE_EDITOR_OPTIONS}
                       hasError={Object.keys(fieldState?.errors || {}).length > 0}
                     />
                   )}

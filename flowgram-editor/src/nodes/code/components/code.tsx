@@ -9,6 +9,10 @@ import { Divider } from '@douyinfe/semi-ui';
 
 import { useIsSidebar, useNodeRenderContext } from '../../../hooks';
 
+const MULTILINE_EDITOR_OPTIONS = {
+  minHeight: 120,
+};
+
 export function Code() {
   const isSidebar = useIsSidebar();
   const { readonly } = useNodeRenderContext();
@@ -29,6 +33,7 @@ export function Code() {
             value={field.value}
             onChange={(value) => field.onChange(value)}
             readonly={readonly}
+            options={MULTILINE_EDITOR_OPTIONS}
           />
         )}
       </Field>

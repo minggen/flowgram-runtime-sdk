@@ -68,6 +68,34 @@ class WorkflowRuntimeApiSurfaceTest {
     }
   }
 
+  @Test
+  @SuppressWarnings("unchecked")
+  void reportKeepsCompletedWorkflowTerminated() throws Exception {
+    WorkflowRuntime runtime = WorkflowRuntime.builder()
+        .registerExecutor(new EchoExecutor())
+        .build();
+    try {
+      Map<String, Object> inputs = new LinkedHashMap<String, Object>();
+      inputs.put("name", "Ada");
+      String taskID = runtime.run(new TaskRunInput(schema("echo_0", "echo"), inputs));
+
+      runtime.awaitResult(taskID, 1000L);
+      TaskReport firstReport = runtime.report(taskID, 0L, 0L);
+      Thread.sleep(10L);
+      TaskReport secondReport = runtime.report(taskID, 0L, 0L);
+
+      Map<String, Object> firstStatus = firstReport.getWorkflowStatus();
+      Map<String, Object> secondStatus = secondReport.getWorkflowStatus();
+      assertThat(firstStatus).containsEntry("status", "succeeded");
+      assertThat(firstStatus).containsEntry("terminated", true);
+      assertThat(secondStatus).containsEntry("status", "succeeded");
+      assertThat(secondStatus).containsEntry("terminated", true);
+      assertThat(secondStatus.get("endTime")).isEqualTo(firstStatus.get("endTime"));
+    } finally {
+      runtime.shutdown();
+    }
+  }
+
   private WorkflowSchema schema(String middleId, String middleType) {
     WorkflowNodeSchema start = node("start_0", "start");
     WorkflowNodeSchema middle = node(middleId, middleType);

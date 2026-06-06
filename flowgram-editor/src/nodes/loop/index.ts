@@ -20,8 +20,7 @@ export const LoopNodeRegistry: FlowNodeRegistry = {
   type: WorkflowNodeType.Loop,
   info: {
     icon: iconLoop,
-    description:
-      'Used to repeatedly execute a series of tasks by setting the number of iterations and logic.',
+    description: '按集合或次数重复执行内部节点，适合批量处理和循环任务。',
   },
   meta: {
     /**

@@ -5,38 +5,35 @@
 
 import { Field } from '@flowgram.ai/free-layout-editor';
 import {
-  IFlowRefValue,
   IFlowTemplateValue,
-  IFlowValue,
-  InputsValues,
   JsonEditorWithVariables,
   PromptEditorWithVariables,
-  VariableSelector,
 } from '@flowgram.ai/form-materials';
 import { Select } from '@douyinfe/semi-ui';
 
 import { useNodeRenderContext } from '../../../hooks';
 import { FormItem } from '../../../form-components';
+import { applyContentTypeHeader, EMPTY_TEMPLATE, MULTILINE_EDITOR_OPTIONS } from './constants';
 
 const BODY_TYPE_OPTIONS = [
   {
-    label: 'None',
+    label: '无',
     value: 'none',
   },
   {
-    label: 'JSON',
+    label: 'JSON (Content-Type: application/json)',
     value: 'JSON',
   },
   {
-    label: 'Raw Text',
+    label: '原始文本 (Content-Type: text/plain)',
     value: 'raw-text',
   },
   {
-    label: 'Form Data',
+    label: '表单数据 (Content-Type: multipart/form-data)',
     value: 'form-data',
   },
   {
-    label: 'x-www-form-urlencoded',
+    label: '表单 URL 编码 (Content-Type: application/x-www-form-urlencoded)',
     value: 'x-www-form-urlencoded',
   },
 ];
@@ -48,12 +45,13 @@ export function Body() {
     switch (bodyType) {
       case 'JSON':
         return (
-          <Field<IFlowTemplateValue> name="body.json">
+          <Field<IFlowTemplateValue> name="body.content">
             {({ field }) => (
               <JsonEditorWithVariables
                 value={field.value?.content}
                 readonly={readonly}
-                activeLinePlaceholder="use var by '@'"
+                options={MULTILINE_EDITOR_OPTIONS}
+                activeLinePlaceholder="输入 @ 引用变量"
                 onChange={(value) => {
                   field.onChange({ type: 'template', content: value });
                 }}
@@ -63,42 +61,33 @@ export function Body() {
         );
       case 'raw-text':
         return (
-          <Field<IFlowTemplateValue> name="body.rawText">
+          <Field<IFlowTemplateValue> name="body.content">
             {({ field }) => (
               <PromptEditorWithVariables
                 disableMarkdownHighlight
                 readonly={readonly}
                 style={{ flexGrow: 1 }}
-                placeholder="Input raw text, use var by '{'"
+                options={MULTILINE_EDITOR_OPTIONS}
+                placeholder="输入原始文本，可使用 { 引用变量"
+                value={field.value}
                 onChange={(value) => {
-                  field.onChange(value!);
+                  field.onChange(value || EMPTY_TEMPLATE);
                 }}
               />
             )}
           </Field>
         );
       case 'form-data':
-        return (
-          <Field<Record<string, IFlowValue | undefined> | undefined> name="body.formDataValues">
-            {({ field }) => (
-              <InputsValues
-                value={field.value}
-                onChange={(value) => field.onChange(value)}
-                readonly={readonly}
-              />
-            )}
-          </Field>
-        );
       case 'x-www-form-urlencoded':
         return (
-          <Field<
-            Record<string, IFlowValue | undefined> | undefined
-          > name="body.xWwwFormUrlencodedValues">
+          <Field<IFlowTemplateValue> name="body.content">
             {({ field }) => (
-              <InputsValues
-                value={field.value}
-                onChange={(value) => field.onChange(value)}
+              <JsonEditorWithVariables
+                value={field.value?.content}
                 readonly={readonly}
+                options={MULTILINE_EDITOR_OPTIONS}
+                activeLinePlaceholder="输入 @ 引用变量"
+                onChange={(value) => field.onChange({ type: 'template', content: value })}
               />
             )}
           </Field>
@@ -111,59 +100,27 @@ export function Body() {
   return (
     <Field<string> name="body.bodyType" defaultValue="JSON">
       {({ field }) => (
-        <div style={{ marginTop: 5 }}>
-          <FormItem name="Body" vertical type="object">
-            <Select
-              value={field.value}
-              onChange={(value) => {
-                field.onChange(value as string);
-              }}
-              style={{ width: '100%', marginBottom: 10 }}
-              disabled={readonly}
-              size="small"
-              optionList={BODY_TYPE_OPTIONS}
-            />
-            <Field<{ mode?: 'fields' | 'ref'; ref?: IFlowRefValue } | undefined> name="body.source">
-              {({ field: sourceField }) => {
-                const mode = sourceField.value?.mode || 'fields';
-                return (
-                  <>
-                    <Select
-                      value={mode}
-                      onChange={(value) =>
-                        sourceField.onChange({
-                          ...sourceField.value,
-                          mode: value as 'fields' | 'ref',
-                        })
-                      }
-                      style={{ width: '100%', marginBottom: 10 }}
-                      disabled={readonly || field.value === 'none'}
-                      size="small"
-                    >
-                      <Select.Option value="fields">By fields</Select.Option>
-                      <Select.Option value="ref">Object ref</Select.Option>
-                    </Select>
-                    {mode === 'ref' && field.value !== 'none' ? (
-                      <Field<IFlowRefValue | undefined> name="body.source.ref">
-                        {({ field: refField }) => (
-                          <VariableSelector
-                            value={refField.value?.content}
-                            onChange={(content) => refField.onChange({ type: 'ref', content })}
-                            readonly={readonly}
-                            includeSchema={{ type: 'object' }}
-                            style={{ width: '100%' }}
-                          />
-                        )}
-                      </Field>
-                    ) : (
-                      renderBodyEditor(field.value)
-                    )}
-                  </>
-                );
-              }}
-            </Field>
-          </FormItem>
-        </div>
+        <Field<IFlowTemplateValue> name="headersText">
+          {({ field: headersField }) => (
+            <div style={{ marginTop: 5 }}>
+              <FormItem name="Body" vertical type="object">
+                <Select
+                  value={field.value}
+                  onChange={(value) => {
+                    const bodyType = value as string;
+                    field.onChange(bodyType);
+                    headersField.onChange(applyContentTypeHeader(headersField.value, bodyType));
+                  }}
+                  style={{ width: '100%', marginBottom: 10 }}
+                  disabled={readonly}
+                  size="small"
+                  optionList={BODY_TYPE_OPTIONS}
+                />
+                {renderBodyEditor(field.value)}
+              </FormItem>
+            </div>
+          )}
+        </Field>
       )}
     </Field>
   );

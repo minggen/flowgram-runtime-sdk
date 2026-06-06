@@ -17,7 +17,7 @@ export const initialData: FlowDocumentJSON = {
         },
       },
       data: {
-        title: 'Start',
+        title: '开始',
         outputs: {
           type: 'object',
           properties: {
@@ -93,7 +93,7 @@ export const initialData: FlowDocumentJSON = {
         },
       },
       data: {
-        title: 'End',
+        title: '结束',
         inputsValues: {
           success: {
             type: 'constant',

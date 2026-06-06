@@ -56,6 +56,8 @@ class WorkflowRuntimeObservabilityTest {
     assertThat(customSuccess.getDurationMs()).isGreaterThanOrEqualTo(0L);
     assertThat(customSuccess.getInputSummary()).contains("name");
     assertThat(customSuccess.getOutputSummary()).contains("greeting");
+    assertThat(customSuccess.getInputDetail()).containsEntry("name", "Ada");
+    assertThat(customSuccess.getOutputDetail()).containsEntry("greeting", "Hello Ada");
 
     List<ExecutionEvent> events = runtime.events(taskID, 0L);
     assertThat(events).extracting("nodeID").contains("custom_0");
@@ -88,6 +90,8 @@ class WorkflowRuntimeObservabilityTest {
       assertThat(failedLog.getLevel()).isEqualTo("ERROR");
       assertThat(failedLog.getErrorMessage()).contains("boom");
       assertThat(failedLog.getStackTrace()).contains("FailingExecutor");
+      assertThat(failedLog.getInputDetail()).isNotNull();
+      assertThat(failedLog.getDataDetail()).isNotNull();
 
       @SuppressWarnings("unchecked")
       Map<String, Object> messages = (Map<String, Object>) runtime.report(taskID, 0L, 0L).getMessages();

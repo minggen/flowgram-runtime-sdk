@@ -31,7 +31,7 @@ export const BlockEndNodeRegistry: FlowNodeRegistry = {
   },
   info: {
     icon: iconStart,
-    description: 'The final node of the block.',
+    description: '块结束节点，用于标记子流程出口。',
   },
   /**
    * Render node via formMeta
