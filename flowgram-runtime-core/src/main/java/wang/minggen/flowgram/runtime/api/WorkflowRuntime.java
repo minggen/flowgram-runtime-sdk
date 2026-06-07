@@ -19,6 +19,7 @@ import wang.minggen.flowgram.runtime.observability.ExecutionTrace;
 import wang.minggen.flowgram.runtime.observability.ObservabilityOptions;
 import wang.minggen.flowgram.runtime.schema.WorkflowSchema;
 import wang.minggen.flowgram.runtime.server.DebugServerConfig;
+import wang.minggen.flowgram.runtime.server.DebugHttpHandler;
 import wang.minggen.flowgram.runtime.server.DebugServerInfo;
 import wang.minggen.flowgram.runtime.server.RuntimeDebugHttpServer;
 import wang.minggen.flowgram.runtime.util.RuntimeExecutors;
@@ -162,6 +163,12 @@ public class WorkflowRuntime {
 
   public List<ExecutionEvent> events(String taskID, long sinceSequence) {
     return taskManager.events(taskID, sinceSequence);
+  }
+
+  public void registerDebugEndpoint(String endpoint, String method, DebugHttpHandler handler) {
+    if (debugHttpServer != null) {
+      debugHttpServer.registerEndpoint(endpoint, method, handler);
+    }
   }
 
   public DebugServerInfo serverInfo() {

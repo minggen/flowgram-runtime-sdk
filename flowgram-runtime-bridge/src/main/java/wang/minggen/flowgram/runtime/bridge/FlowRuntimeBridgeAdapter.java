@@ -72,6 +72,14 @@ public class FlowRuntimeBridgeAdapter {
     }
   }
 
+  public BridgeApiResponse<List<ComponentDefinition>> listComponents(String category, String bizType) {
+    try {
+      return BridgeApiResponse.success(bridge.listComponents(category, bizType));
+    } catch (Exception exception) {
+      return failure(exception);
+    }
+  }
+
   private <T> BridgeApiResponse<T> failure(Exception exception) {
     String code = exception instanceof FlowRuntimeException
         ? ((FlowRuntimeException) exception).getErrorCode().name()

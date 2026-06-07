@@ -13,9 +13,11 @@ import com.sun.net.httpserver.HttpServer;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class RuntimeDebugHttpServer {
   private final WorkflowRuntime runtime;
@@ -25,6 +27,8 @@ public class RuntimeDebugHttpServer {
   private final ApiResponseWriter writer;
   private final HttpExchangeUtils http;
   private final FlowEditorStaticResourceHandler flowEditorResources;
+  private final Map<String, RegisteredDebugEndpoint> extensionEndpoints =
+      new ConcurrentHashMap<String, RegisteredDebugEndpoint>();
 
   public RuntimeDebugHttpServer(WorkflowRuntime runtime, DebugServerConfig config) throws IOException {
     this.runtime = runtime;
@@ -49,6 +53,21 @@ public class RuntimeDebugHttpServer {
 
   public DebugServerInfo info() {
     return new DebugServerInfo(true, config.getHost(), server.getAddress().getPort());
+  }
+
+  public void registerEndpoint(String endpoint, String method, DebugHttpHandler handler) {
+    final String fullPath = path(normalizeEndpoint(endpoint));
+    RegisteredDebugEndpoint previous = extensionEndpoints.put(fullPath,
+        new RegisteredDebugEndpoint(method, handler));
+    if (previous != null) {
+      return;
+    }
+    server.createContext(fullPath, new HttpHandler() {
+      @Override
+      public void handle(HttpExchange exchange) throws IOException {
+        handleExtensionEndpoint(fullPath, exchange);
+      }
+    });
   }
 
   private void bind() {
@@ -221,7 +240,43 @@ public class RuntimeDebugHttpServer {
     flowEditorResources.write(exchange);
   }
 
+  private void handleExtensionEndpoint(String fullPath, HttpExchange exchange) throws IOException {
+    RegisteredDebugEndpoint endpoint = extensionEndpoints.get(fullPath);
+    if (endpoint == null) {
+      writer.writeError(exchange, RuntimeConstants.HTTP_NOT_FOUND, "Endpoint not found");
+      return;
+    }
+    if (!http.require(exchange, endpoint.method)) {
+      return;
+    }
+    try {
+      Map<String, Object> body = RuntimeConstants.HTTP_POST.equalsIgnoreCase(endpoint.method)
+          ? http.readMap(exchange.getRequestBody())
+          : Collections.<String, Object>emptyMap();
+      writer.write(exchange, endpoint.handler.handle(new DebugHttpRequest(http.query(exchange), body)));
+    } catch (Exception exception) {
+      writer.writeError(exchange, RuntimeConstants.HTTP_INTERNAL_ERROR, exception.getMessage());
+    }
+  }
+
   private String path(String endpoint) {
     return config.getContextPath() + endpoint;
+  }
+
+  private String normalizeEndpoint(String endpoint) {
+    if (endpoint == null || endpoint.length() == 0) {
+      return "/";
+    }
+    return endpoint.startsWith("/") ? endpoint : "/" + endpoint;
+  }
+
+  private static final class RegisteredDebugEndpoint {
+    private final String method;
+    private final DebugHttpHandler handler;
+
+    private RegisteredDebugEndpoint(String method, DebugHttpHandler handler) {
+      this.method = method;
+      this.handler = handler;
+    }
   }
 }

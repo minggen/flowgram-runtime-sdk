@@ -8,10 +8,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { Spin } from '@douyinfe/semi-ui';
 
 import { FlowDocumentJSON } from './typings';
+import {
+  readRuntimeMode,
+  readRuntimeServerConfig,
+} from './plugins/runtime-plugin/runtime-server-config';
+import { WorkflowRuntimeServerClient } from './plugins/runtime-plugin/client';
 import { initialData } from './initial-data';
 import {
   getFlowRuntimeRegistration,
   readFlowPageParams,
+  registerFlowRuntime,
   type FlowPageParams,
 } from './flow-runtime';
 import { Editor } from './editor';
@@ -23,9 +29,12 @@ export function FlowPage() {
 
   useEffect(() => {
     let disposed = false;
-    Promise.resolve(runtime.storage.load?.(params))
-      .then((loaded) => {
+    Promise.all([loadFlowData(runtime, params), loadServerComponents(params)])
+      .then(([loaded, components]) => {
         if (!disposed) {
+          if (components) {
+            registerFlowRuntime({ components });
+          }
           setData(loaded || initialData);
         }
       })
@@ -65,4 +74,25 @@ export function FlowPage() {
       onSave={handleSave}
     />
   );
+}
+
+async function loadFlowData(
+  runtime: ReturnType<typeof getFlowRuntimeRegistration>,
+  params: FlowPageParams
+): Promise<FlowDocumentJSON | undefined> {
+  return Promise.resolve(runtime.storage.load?.(params));
+}
+
+async function loadServerComponents(params: FlowPageParams) {
+  if (readRuntimeMode() !== 'server') {
+    return undefined;
+  }
+  const client = new WorkflowRuntimeServerClient();
+  client.init(readRuntimeServerConfig());
+  try {
+    return await client.ListComponents({ bizType: params.bizType });
+  } catch (error) {
+    console.error('Load server components failed', error);
+    return undefined;
+  }
 }

@@ -5,6 +5,7 @@
 
 import { FlowDocumentJSON, FlowNodeRegistry } from './typings';
 import { nodeRegistries as defaultNodeRegistries } from './nodes';
+import type { ComponentDefinition } from './components/node-panel/component-catalog';
 
 export interface FlowPageParams {
   type: 'log' | 'view' | 'edit';
@@ -23,6 +24,7 @@ export interface FlowRuntimeStorage {
 export interface FlowRuntimeRegistration {
   storage?: FlowRuntimeStorage;
   nodeRegistries?: FlowNodeRegistry[];
+  components?: ComponentDefinition[];
 }
 
 const runtimeRegistration: FlowRuntimeRegistration = {
@@ -37,12 +39,16 @@ export function registerFlowRuntime(registration: FlowRuntimeRegistration) {
   if (registration.nodeRegistries) {
     runtimeRegistration.nodeRegistries = registration.nodeRegistries;
   }
+  if (registration.components) {
+    runtimeRegistration.components = registration.components;
+  }
 }
 
 export function getFlowRuntimeRegistration(): Required<FlowRuntimeRegistration> {
   return {
     storage: runtimeRegistration.storage || emptyStorage,
     nodeRegistries: runtimeRegistration.nodeRegistries || defaultNodeRegistries,
+    components: runtimeRegistration.components || [],
   };
 }
 

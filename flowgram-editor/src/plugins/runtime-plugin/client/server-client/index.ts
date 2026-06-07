@@ -25,7 +25,13 @@ import {
 import { injectable } from '@flowgram.ai/free-layout-editor';
 
 import { ServerConfig } from '../../type';
-import type { NodeRunInput, NodeRunOutput, ServerEnvelope, ServerError } from './type';
+import type {
+  ComponentDefinition,
+  NodeRunInput,
+  NodeRunOutput,
+  ServerEnvelope,
+  ServerError,
+} from './type';
 import { DEFAULT_SERVER_CONFIG } from './constant';
 
 @injectable()
@@ -92,13 +98,27 @@ export class WorkflowRuntimeServerClient implements IRuntimeClient {
     });
   }
 
+  public async ListComponents(input: {
+    category?: string;
+    bizType?: string;
+  }): Promise<ComponentDefinition[] | undefined> {
+    return this.request<ComponentDefinition[]>('/runtime/components', 'GET', {
+      queryParams: {
+        category: input.category,
+        bizType: input.bizType,
+      },
+      errorMessage: '组件列表接口调用失败',
+      fallbackValue: [],
+    });
+  }
+
   // Generic request method to reduce code duplication
   private async request<T>(
     path: string,
     method: string,
     options: {
       body?: unknown;
-      queryParams?: Record<string, string>;
+      queryParams?: Record<string, string | undefined>;
       errorMessage: string;
       fallbackValue?: T;
     }
@@ -141,13 +161,21 @@ export class WorkflowRuntimeServerClient implements IRuntimeClient {
   }
 
   // Build URL with query parameters
-  private url(path: string, queryParams?: Record<string, string>): string {
+  private url(path: string, queryParams?: Record<string, string | undefined>): string {
     const baseURL = this.getURL(`/api${path}`);
     if (!queryParams) {
       return baseURL;
     }
 
-    const searchParams = new URLSearchParams(queryParams);
+    const searchParams = new URLSearchParams();
+    Object.entries(queryParams).forEach(([key, value]) => {
+      if (value !== undefined) {
+        searchParams.set(key, value);
+      }
+    });
+    if (!searchParams.toString()) {
+      return baseURL;
+    }
     return `${baseURL}?${searchParams.toString()}`;
   }
 

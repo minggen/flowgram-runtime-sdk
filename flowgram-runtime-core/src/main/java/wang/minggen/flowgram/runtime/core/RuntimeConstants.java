@@ -51,6 +51,7 @@ public final class RuntimeConstants {
   public static final String API_ENDPOINT_VALIDATE = "/validate";
   public static final String API_ENDPOINT_REPORT = "/report";
   public static final String API_ENDPOINT_CANCEL = "/cancel";
+  public static final String API_ENDPOINT_COMPONENTS = "/components";
   public static final String API_RUNTIME_RESULT = "/api/runtime/result";
   public static final String API_RUNTIME_CANVAS_STATE = "/api/runtime/canvas-state";
   public static final String API_RUNTIME_LOGS = "/api/runtime/logs";

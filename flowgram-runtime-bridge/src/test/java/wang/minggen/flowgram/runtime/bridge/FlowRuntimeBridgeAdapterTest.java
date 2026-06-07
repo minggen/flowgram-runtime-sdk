@@ -39,6 +39,24 @@ class FlowRuntimeBridgeAdapterTest {
     assertThat(components.getData()).extracting("type").containsExactly("llm");
   }
 
+  @Test
+  void adapterListsComponentsByBizType() {
+    FlowRuntimeBridgeAdapter adapter = new FlowRuntimeBridgeAdapter(FlowRuntimeBridge.builder()
+        .registerComponents(Arrays.asList(
+            ComponentDefinition.builder().type("http").category("base").title("HTTP 请求").build(),
+            ComponentDefinition.builder().type("crmLead").category("biz").title("CRM 线索")
+                .bizTypes(Arrays.asList("crm")).build(),
+            ComponentDefinition.builder().type("erpOrder").category("biz").title("ERP 订单")
+                .bizTypes(Arrays.asList("erp")).build()))
+        .build());
+
+    BridgeApiResponse<java.util.List<ComponentDefinition>> components = adapter.listComponents(null, "crm");
+
+    assertThat(components.isSuccess()).isTrue();
+    assertThat(components.getData()).extracting(ComponentDefinition::getType)
+        .containsExactly("http", "crmLead");
+  }
+
   private Map<String, Object> singleton(String key, Object value) {
     Map<String, Object> map = new LinkedHashMap<String, Object>();
     map.put(key, value);

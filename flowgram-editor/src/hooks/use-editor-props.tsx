@@ -28,6 +28,10 @@ import { CustomService, ValidateService } from '../services';
 import { GetGlobalVariableSchema } from '../plugins/variable-panel-plugin';
 import { WorkflowRuntimeService } from '../plugins/runtime-plugin/runtime-service';
 import {
+  readRuntimeMode,
+  readRuntimeServerConfig,
+} from '../plugins/runtime-plugin/runtime-server-config';
+import {
   createRuntimePlugin,
   createContextMenuPlugin,
   createVariablePanelPlugin,
@@ -39,24 +43,10 @@ import { SelectorBoxPopover } from '../components/selector-box-popover';
 import { BaseNode, CommentRender, GroupNodeRender, LineAddButton, NodePanel } from '../components';
 
 const runtimePluginOptions = () => {
-  const params = new URLSearchParams(window.location.search);
-  const mode = params.get('runtimeMode') || import.meta.env?.PUBLIC_RUNTIME_MODE || 'server';
-  if (mode === 'server') {
+  if (readRuntimeMode() === 'server') {
     return createRuntimePlugin({
       mode: 'server',
-      serverConfig: {
-        domain:
-          params.get('runtimeServerDomain') ||
-          import.meta.env?.PUBLIC_RUNTIME_SERVER_DOMAIN ||
-          '127.0.0.1',
-        port: Number(
-          params.get('runtimeServerPort') || import.meta.env?.PUBLIC_RUNTIME_SERVER_PORT || 4000
-        ),
-        protocol:
-          params.get('runtimeServerProtocol') ||
-          import.meta.env?.PUBLIC_RUNTIME_SERVER_PROTOCOL ||
-          'http',
-      },
+      serverConfig: readRuntimeServerConfig(),
     });
   }
   return createRuntimePlugin({ mode: 'browser' });

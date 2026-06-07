@@ -18,6 +18,18 @@ export interface NodeRunOutput {
   taskID: string;
 }
 
+export interface ComponentDefinition {
+  type: string;
+  title?: string;
+  category?: string;
+  description?: string;
+  version?: string;
+  icon?: string;
+  tags?: string[];
+  bizTypes?: string[];
+  config?: Record<string, unknown>;
+}
+
 export interface ServerEnvelope<T> {
   success: boolean;
   data?: T;

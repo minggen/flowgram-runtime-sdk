@@ -4,6 +4,8 @@ import wang.minggen.flowgram.runtime.api.TaskRunInput;
 import wang.minggen.flowgram.runtime.api.WorkflowRuntime;
 import wang.minggen.flowgram.runtime.core.RuntimeConstants;
 import wang.minggen.flowgram.runtime.node.NodeExecutor;
+import wang.minggen.flowgram.runtime.server.DebugHttpHandler;
+import wang.minggen.flowgram.runtime.server.DebugHttpRequest;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -31,6 +33,7 @@ public class FlowRuntimeBridge {
         : builder.componentRegistry;
     this.componentRegistry.registerAll(builder.components);
     this.runTimeoutMs = builder.runTimeoutMs <= 0L ? RuntimeConstants.DEFAULT_AWAIT_TIMEOUT_MS : builder.runTimeoutMs;
+    registerDebugEndpoints();
   }
 
   public static Builder builder() {
@@ -60,6 +63,20 @@ public class FlowRuntimeBridge {
 
   public List<ComponentDefinition> listComponents(String category) {
     return componentRegistry.list(category);
+  }
+
+  public List<ComponentDefinition> listComponents(String category, String bizType) {
+    return componentRegistry.list(category, bizType);
+  }
+
+  private void registerDebugEndpoints() {
+    runtime.registerDebugEndpoint(RuntimeConstants.API_ENDPOINT_COMPONENTS, RuntimeConstants.HTTP_GET,
+        new DebugHttpHandler() {
+          @Override
+          public Object handle(DebugHttpRequest request) {
+            return listComponents(request.getQuery().get("category"), request.getQuery().get("bizType"));
+          }
+        });
   }
 
   public static class Builder {
