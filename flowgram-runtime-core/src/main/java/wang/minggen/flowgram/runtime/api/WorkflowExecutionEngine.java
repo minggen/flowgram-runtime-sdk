@@ -1,5 +1,6 @@
 package wang.minggen.flowgram.runtime.api;
 
+import wang.minggen.flowgram.runtime.core.FlowValueFields;
 import wang.minggen.flowgram.runtime.core.RuntimeConstants;
 import wang.minggen.flowgram.runtime.domain.document.WorkflowDocument;
 import wang.minggen.flowgram.runtime.domain.document.WorkflowNode;
@@ -11,33 +12,51 @@ import wang.minggen.flowgram.runtime.node.ExecutionContext;
 import wang.minggen.flowgram.runtime.node.ExecutionResult;
 import wang.minggen.flowgram.runtime.node.NodeExecutor;
 import wang.minggen.flowgram.runtime.node.NodeOutputResolver;
+import wang.minggen.flowgram.runtime.node.NodeTraceContext;
+import wang.minggen.flowgram.runtime.node.SubWorkflowExecutor;
 import wang.minggen.flowgram.runtime.observability.ExecutionTrace;
 import wang.minggen.flowgram.runtime.schema.FlowGramNodeDataAdapter;
+import wang.minggen.flowgram.runtime.schema.WorkflowEdgeSchema;
+import wang.minggen.flowgram.runtime.schema.WorkflowNodeSchema;
 import wang.minggen.flowgram.runtime.util.Maps;
 
 import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutorService;
 
 class WorkflowExecutionEngine {
   private final Map<String, NodeExecutor> executors;
   private final ExpressionService expressionService;
+  private final ExecutorService branchExecutorService;
   private final int maxExecutionSteps;
 
   WorkflowExecutionEngine(Map<String, NodeExecutor> executors, ExpressionService expressionService,
-                          int maxExecutionSteps) {
+                          ExecutorService branchExecutorService, int maxExecutionSteps) {
     this.executors = executors;
     this.expressionService = expressionService;
+    this.branchExecutorService = branchExecutorService;
     this.maxExecutionSteps = maxExecutionSteps;
   }
 
   Map<String, Object> execute(String taskID, TaskRunInput input, ExecutionTrace trace) throws Exception {
     WorkflowDocument document = WorkflowDocument.from(input.getSchema());
-    WorkflowNode node = document.getStart();
     WorkflowState state = new WorkflowState();
     state.init(input.getSchema());
     Map<String, Object> current = input.getInputs() == null
         ? Maps.emptyLinkedMap()
         : Maps.copy(input.getInputs());
+    return executeFrom(taskID, document.getStart(), current, state, trace, NodeTraceContext.empty());
+  }
+
+  private Map<String, Object> executeFrom(String taskID, WorkflowNode start, Map<String, Object> inputs,
+                                          WorkflowState state, ExecutionTrace trace, NodeTraceContext traceContext)
+      throws Exception {
+    WorkflowNode node = start;
+    Map<String, Object> current = inputs == null ? Maps.emptyLinkedMap() : Maps.copy(inputs);
     int executedSteps = 0;
     while (node != null) {
       executedSteps++;
@@ -46,15 +65,17 @@ class WorkflowExecutionEngine {
             "Max execution steps exceeded: " + maxExecutionSteps);
       }
       Map<String, Object> nodeInputs = Maps.copy(current);
-      trace.nodeStart(taskID, node.getId(), node.getType(), nodeInputs, node.getData());
-      if (RuntimeConstants.NODE_END.equals(node.getType())) {
-        trace.nodeSuccess(taskID, node.getId(), node.getType(), current, current);
+      trace.nodeStart(taskID, node.getId(), node.getType(), nodeInputs, node.getData(),
+          traceContext.getLoopID(), traceContext.getLoopIteration(), traceContext.getLoopItem());
+      if (terminalNode(node)) {
+        trace.nodeSuccess(taskID, node.getId(), node.getType(), current, current, null, node.getData(),
+            traceContext.getLoopID(), traceContext.getLoopIteration(), traceContext.getLoopItem());
         return current;
       }
       String nextPortID = null;
-      if (!RuntimeConstants.NODE_START.equals(node.getType())) {
+      if (!startNode(node)) {
         try {
-          ExecutionResult result = executeNodeExecutor(taskID, node, current, state);
+          ExecutionResult result = executeNodeExecutor(taskID, node, current, state, trace);
           current = new LinkedHashMap<String, Object>(result.getOutputs());
           current = NodeOutputResolver.applyDeclaredOutputs(node.getData(), current);
           Object selectedNextPort = current.remove(RuntimeConstants.NEXT_PORT_ID);
@@ -63,17 +84,22 @@ class WorkflowExecutionEngine {
             nextPortID = result.getBranch();
           }
         } catch (Exception exception) {
-          trace.nodeFailed(taskID, node.getId(), node.getType(), nodeInputs, node.getData(), exception);
+          trace.nodeFailed(taskID, node.getId(), node.getType(), nodeInputs, node.getData(), exception,
+              traceContext.getLoopID(), traceContext.getLoopIteration(), traceContext.getLoopItem());
           throw exception;
         }
       }
       storeNodeOutputs(state, node.getId(), current);
-      trace.nodeSuccess(taskID, node.getId(), node.getType(), nodeInputs, current, nextPortID, node.getData());
-      if (node.getNext().isEmpty()) {
+      trace.nodeSuccess(taskID, node.getId(), node.getType(), nodeInputs, current, nextPortID, node.getData(),
+          traceContext.getLoopID(), traceContext.getLoopIteration(), traceContext.getLoopItem());
+      List<WorkflowNode> nextNodes = selectNextNodes(node, nextPortID);
+      if (nextNodes.isEmpty()) {
         return current;
       }
-      WorkflowNode nextNode = nextPortID == null ? null : node.getNext(nextPortID);
-      node = nextNode == null ? node.getNext().get(0) : nextNode;
+      if (nextNodes.size() > 1) {
+        return executeParallelBranches(taskID, nextNodes, current, state, trace, traceContext);
+      }
+      node = nextNodes.get(0);
     }
     return current;
   }
@@ -95,10 +121,10 @@ class WorkflowExecutionEngine {
       if (RuntimeConstants.NODE_START.equals(node.getType())) {
         current = defaultsFromOutputs(node.getData(), current);
       } else if (RuntimeConstants.NODE_END.equals(node.getType())) {
-        current = FlowGramNodeDataAdapter.resolveInputsValues(node.getData().get("inputsValues"), current, state,
+        current = FlowGramNodeDataAdapter.resolveInputsValues(node.getData().get(FlowValueFields.INPUTS_VALUES), current, state,
             expressionService);
       } else {
-        ExecutionResult result = executeNodeExecutor(taskID, node, current, state);
+        ExecutionResult result = executeNodeExecutor(taskID, node, current, state, trace);
         current = new LinkedHashMap<String, Object>(result.getOutputs());
         current = NodeOutputResolver.applyDeclaredOutputs(node.getData(), current);
         current.remove(RuntimeConstants.NEXT_PORT_ID);
@@ -116,7 +142,7 @@ class WorkflowExecutionEngine {
   }
 
   private ExecutionResult executeNodeExecutor(String taskID, WorkflowNode node, Map<String, Object> inputs,
-                                              WorkflowState state) throws Exception {
+                                              WorkflowState state, final ExecutionTrace trace) throws Exception {
     NodeExecutor executor = executors.get(node.getType());
     if (executor == null) {
       throw new FlowRuntimeException(RuntimeErrorCode.NODE_EXECUTOR_NOT_FOUND,
@@ -130,7 +156,80 @@ class WorkflowExecutionEngine {
         .inputs(inputs)
         .state(state)
         .expressionService(expressionService)
+        .blocks(node.getBlocks())
+        .edges(node.getEdges())
+        .subWorkflowExecutor(new SubWorkflowExecutor() {
+          @Override
+          public Map<String, Object> execute(List<WorkflowNodeSchema> nodes, List<WorkflowEdgeSchema> edges,
+                                             Map<String, Object> inputs, WorkflowState state,
+                                             NodeTraceContext traceContext) throws Exception {
+            WorkflowDocument document = WorkflowDocument.from(nodes, edges);
+            return executeFrom(taskID, document.getBlockStart(), inputs, state, trace,
+                traceContext == null ? NodeTraceContext.empty() : traceContext);
+          }
+        })
         .build());
+  }
+
+  private List<WorkflowNode> selectNextNodes(WorkflowNode node, String nextPortID) {
+    if (nextPortID != null) {
+      WorkflowNode selected = node.getNext(nextPortID);
+      if (selected != null) {
+        List<WorkflowNode> selectedNodes = new ArrayList<WorkflowNode>();
+        selectedNodes.add(selected);
+        return selectedNodes;
+      }
+    }
+    if (!node.getDefaultNext().isEmpty()) {
+      return node.getDefaultNext();
+    }
+    return node.getNext().isEmpty() ? java.util.Collections.<WorkflowNode>emptyList() : node.getNext().subList(0, 1);
+  }
+
+  private Map<String, Object> executeParallelBranches(final String taskID, List<WorkflowNode> nextNodes,
+                                                      final Map<String, Object> inputs,
+                                                      final WorkflowState state, final ExecutionTrace trace,
+                                                      final NodeTraceContext traceContext) throws Exception {
+    List<CompletableFuture<Map<String, Object>>> futures =
+        new ArrayList<CompletableFuture<Map<String, Object>>>();
+    for (final WorkflowNode nextNode : nextNodes) {
+      futures.add(CompletableFuture.supplyAsync(new java.util.function.Supplier<Map<String, Object>>() {
+        @Override
+        public Map<String, Object> get() {
+          try {
+            return executeFrom(taskID, nextNode, Maps.copy(inputs), state, trace, traceContext);
+          } catch (Exception exception) {
+            throw new CompletionException(exception);
+          }
+        }
+      }, branchExecutorService));
+    }
+    Map<String, Object> merged = new LinkedHashMap<String, Object>(inputs);
+    for (CompletableFuture<Map<String, Object>> future : futures) {
+      try {
+        merged.putAll(future.get());
+      } catch (java.util.concurrent.ExecutionException exception) {
+        Throwable cause = exception.getCause();
+        if (cause instanceof CompletionException && cause.getCause() != null) {
+          cause = cause.getCause();
+        }
+        if (cause instanceof Exception) {
+          throw (Exception) cause;
+        }
+        throw new RuntimeException(cause);
+      }
+    }
+    return merged;
+  }
+
+  private boolean startNode(WorkflowNode node) {
+    return RuntimeConstants.NODE_START.equals(node.getType())
+        || RuntimeConstants.NODE_BLOCK_START.equals(node.getType());
+  }
+
+  private boolean terminalNode(WorkflowNode node) {
+    return RuntimeConstants.NODE_END.equals(node.getType())
+        || RuntimeConstants.NODE_BLOCK_END.equals(node.getType());
   }
 
   private void storeNodeOutputs(WorkflowState state, String nodeID, Map<String, Object> outputs) {

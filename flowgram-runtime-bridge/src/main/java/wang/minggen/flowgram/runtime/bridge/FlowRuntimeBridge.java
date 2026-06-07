@@ -2,6 +2,7 @@ package wang.minggen.flowgram.runtime.bridge;
 
 import wang.minggen.flowgram.runtime.api.TaskRunInput;
 import wang.minggen.flowgram.runtime.api.WorkflowRuntime;
+import wang.minggen.flowgram.runtime.core.RuntimeApiFields;
 import wang.minggen.flowgram.runtime.core.RuntimeConstants;
 import wang.minggen.flowgram.runtime.node.NodeExecutor;
 import wang.minggen.flowgram.runtime.server.DebugHttpHandler;
@@ -74,7 +75,8 @@ public class FlowRuntimeBridge {
         new DebugHttpHandler() {
           @Override
           public Object handle(DebugHttpRequest request) {
-            return listComponents(request.getQuery().get("category"), request.getQuery().get("bizType"));
+            return listComponents(request.getQuery().get(RuntimeApiFields.CATEGORY),
+                request.getQuery().get(RuntimeApiFields.BIZ_TYPE));
           }
         });
   }

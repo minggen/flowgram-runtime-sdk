@@ -1,5 +1,6 @@
 package wang.minggen.flowgram.runtime.node.builtin;
 
+import wang.minggen.flowgram.runtime.core.FlowValueFields;
 import wang.minggen.flowgram.runtime.core.RuntimeConstants;
 import wang.minggen.flowgram.runtime.expression.ExpressionContext;
 import wang.minggen.flowgram.runtime.expression.ExpressionService;
@@ -34,7 +35,7 @@ public class CodeNodeExecutor implements NodeExecutor {
         ? context.getNodeData().get(RuntimeConstants.DATA_OUTPUT_KEY)
         : RuntimeConstants.DEFAULT_CODE_OUTPUT_KEY);
     Map<String, Object> scriptInputs = new LinkedHashMap<String, Object>(context.getInputs());
-    scriptInputs.putAll(FlowGramNodeDataAdapter.resolveInputsValues(context.getNodeData().get("inputsValues"),
+    scriptInputs.putAll(FlowGramNodeDataAdapter.resolveInputsValues(context.getNodeData().get(FlowValueFields.INPUTS_VALUES),
         context.getInputs(), context.getState(), service(context)));
     Object value = service(context).evaluate(script, new ExpressionContext(scriptInputs, context.getState()));
     Map<String, Object> outputs = new LinkedHashMap<String, Object>(context.getInputs());
@@ -56,7 +57,7 @@ public class CodeNodeExecutor implements NodeExecutor {
   private String script(Map<String, Object> data) {
     Object configuredScript = data.get(RuntimeConstants.DATA_SCRIPT);
     if (configuredScript instanceof Map) {
-      Object content = ((Map<?, ?>) configuredScript).get("content");
+      Object content = ((Map<?, ?>) configuredScript).get(FlowValueFields.CONTENT);
       return content == null ? "" : String.valueOf(content);
     }
     return configuredScript == null ? "" : String.valueOf(configuredScript);

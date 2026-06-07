@@ -1,5 +1,6 @@
 package wang.minggen.flowgram.runtime.api;
 
+import wang.minggen.flowgram.runtime.core.ReportFields;
 import wang.minggen.flowgram.runtime.observability.CanvasState;
 import wang.minggen.flowgram.runtime.observability.ExecutionEvent;
 import wang.minggen.flowgram.runtime.observability.ExecutionLog;
@@ -116,24 +117,24 @@ class WorkflowTaskManager {
   private Map<String, Object> missingTaskReport(String taskID, Throwable error) {
     long now = System.currentTimeMillis();
     Map<String, Object> status = Maps.emptyLinkedMap();
-    status.put("status", "failed");
-    status.put("terminated", true);
-    status.put("startTime", now);
-    status.put("endTime", now);
-    status.put("timeCost", 0L);
+    status.put(ReportFields.STATUS, "failed");
+    status.put(ReportFields.TERMINATED, true);
+    status.put(ReportFields.START_TIME, now);
+    status.put(ReportFields.END_TIME, now);
+    status.put(ReportFields.TIME_COST, 0L);
     Map<String, Object> message = Maps.emptyLinkedMap();
-    message.put("message", error == null ? "Task not found: " + taskID : error.getMessage());
-    message.put("timestamp", now);
+    message.put(ReportFields.MESSAGE, error == null ? "Task not found: " + taskID : error.getMessage());
+    message.put(ReportFields.TIMESTAMP, now);
     Map<String, Object> messages = Maps.emptyLinkedMap();
-    messages.put("error", Collections.singletonList(message));
+    messages.put(ReportFields.ERROR, Collections.singletonList(message));
     Map<String, Object> report = Maps.emptyLinkedMap();
-    report.put("id", taskID);
-    report.put("taskID", taskID);
-    report.put("inputs", Collections.emptyMap());
-    report.put("outputs", Collections.emptyMap());
-    report.put("workflowStatus", status);
-    report.put("reports", Collections.emptyMap());
-    report.put("messages", messages);
+    report.put(ReportFields.ID, taskID);
+    report.put(ReportFields.TASK_ID, taskID);
+    report.put(ReportFields.INPUTS, Collections.emptyMap());
+    report.put(ReportFields.OUTPUTS, Collections.emptyMap());
+    report.put(ReportFields.WORKFLOW_STATUS, status);
+    report.put(ReportFields.REPORTS, Collections.emptyMap());
+    report.put(ReportFields.MESSAGES, messages);
     return report;
   }
 }

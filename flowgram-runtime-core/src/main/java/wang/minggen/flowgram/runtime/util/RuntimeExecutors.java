@@ -1,5 +1,7 @@
 package wang.minggen.flowgram.runtime.util;
 
+import wang.minggen.flowgram.runtime.core.RuntimeDefaults;
+
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadFactory;
@@ -19,7 +21,7 @@ public final class RuntimeExecutors {
     ThreadPoolExecutor executor = new ThreadPoolExecutor(
         core,
         max,
-        60L,
+        RuntimeDefaults.THREAD_KEEP_ALIVE_SECONDS,
         TimeUnit.SECONDS,
         new LinkedBlockingQueue<Runnable>(capacity),
         threadFactory(name),

@@ -1,7 +1,10 @@
 package wang.minggen.flowgram.runtime.node;
 
 import wang.minggen.flowgram.runtime.api.TaskRunInput;
+import wang.minggen.flowgram.runtime.api.TaskReport;
 import wang.minggen.flowgram.runtime.api.WorkflowRuntime;
+import wang.minggen.flowgram.runtime.exception.FlowRuntimeException;
+import wang.minggen.flowgram.runtime.observability.NodeSnapshot;
 import wang.minggen.flowgram.runtime.schema.WorkflowEdgeSchema;
 import wang.minggen.flowgram.runtime.schema.WorkflowNodeSchema;
 import wang.minggen.flowgram.runtime.schema.WorkflowSchema;
@@ -12,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class BuiltinControlNodeExecutorTest {
 
@@ -207,6 +211,116 @@ class BuiltinControlNodeExecutorTest {
     }
   }
 
+  @Test
+  void loopNodeExecutesBlocksForEachItemAndRecordsIterationSnapshots() throws Exception {
+    WorkflowRuntime runtime = WorkflowRuntime.builder().build();
+    try {
+      Map<String, Object> loopData = new LinkedHashMap<String, Object>();
+      loopData.put("loopFor", ref("input", "items"));
+      Map<String, Object> loopOutputs = new LinkedHashMap<String, Object>();
+      loopOutputs.put("names", ref("assign_item", "name"));
+      loopData.put("loopOutputs", loopOutputs);
+
+      Map<String, Object> assignData = singletonAssignments("name", "{{loop.item.name}}");
+
+      WorkflowNodeSchema loop = node("loop_0", "loop", loopData);
+      loop.setBlocks(Arrays.asList(
+          node("block_start_0", "block-start", null),
+          node("assign_item", "assign", assignData),
+          node("block_end_0", "block-end", null)
+      ));
+      loop.setEdges(Arrays.asList(
+          edge("block_start_0", "assign_item"),
+          edge("assign_item", "block_end_0")
+      ));
+
+      WorkflowSchema schema = schema(loop);
+      Map<String, Object> inputs = new LinkedHashMap<String, Object>();
+      inputs.put("items", Arrays.asList(
+          singleton("name", "Ada"),
+          singleton("name", "Grace")
+      ));
+
+      String taskID = runtime.run(new TaskRunInput(schema, inputs));
+      Map<String, Object> outputs = runtime.awaitResult(taskID, 1000L);
+
+      assertThat(outputs).containsEntry("names", Arrays.asList("Ada", "Grace"));
+      TaskReport report = runtime.report(taskID, 0L, 0L);
+      @SuppressWarnings("unchecked")
+      Map<String, Object> assignReport = (Map<String, Object>) report.getReports().get("assign_item");
+      @SuppressWarnings("unchecked")
+      java.util.List<NodeSnapshot> snapshots = (java.util.List<NodeSnapshot>) assignReport.get("snapshots");
+      assertThat(snapshots).hasSize(2);
+      assertThat(snapshots).extracting(NodeSnapshot::getLoopID).containsExactly("loop_0", "loop_0");
+      assertThat(snapshots).extracting(NodeSnapshot::getLoopIteration).containsExactly(0, 1);
+    } finally {
+      runtime.shutdown();
+    }
+  }
+
+  @Test
+  void loopNodeIsExecutedThroughRegisteredExecutor() {
+    WorkflowRuntime runtime = WorkflowRuntime.builder()
+        .unregisterExecutor("loop")
+        .build();
+    try {
+      WorkflowNodeSchema loop = node("loop_0", "loop", singleton("loopFor", ref("input", "items")));
+      loop.setBlocks(Arrays.asList(
+          node("block_start_0", "block-start", null),
+          node("block_end_0", "block-end", null)
+      ));
+      loop.setEdges(Arrays.asList(edge("block_start_0", "block_end_0")));
+
+      Map<String, Object> inputs = new LinkedHashMap<String, Object>();
+      inputs.put("items", Arrays.asList("Ada"));
+
+      String taskID = runtime.run(new TaskRunInput(schema(loop), inputs));
+
+      assertThatThrownBy(new org.assertj.core.api.ThrowableAssert.ThrowingCallable() {
+        @Override
+        public void call() throws Throwable {
+          runtime.awaitResult(taskID, 1000L);
+        }
+      })
+          .isInstanceOf(java.util.concurrent.ExecutionException.class)
+          .hasRootCauseInstanceOf(FlowRuntimeException.class)
+          .hasMessageContaining("NODE_EXECUTOR_NOT_FOUND")
+          .hasMessageContaining("loop");
+    } finally {
+      runtime.shutdown();
+    }
+  }
+
+  @Test
+  void nodeWithMultipleUnconditionalOutgoingEdgesRunsBranchesAndMergesOutputs() throws Exception {
+    WorkflowRuntime runtime = WorkflowRuntime.builder().build();
+    try {
+      WorkflowSchema schema = new WorkflowSchema();
+      schema.setNodes(Arrays.asList(
+          node("start_0", "start", null),
+          node("assign_a", "assign", singletonAssignments("a", "A")),
+          node("assign_b", "assign", singletonAssignments("b", "B")),
+          node("end_a", "end", null),
+          node("end_b", "end", null)
+      ));
+      schema.setEdges(Arrays.asList(
+          edge("start_0", "assign_a"),
+          edge("start_0", "assign_b"),
+          edge("assign_a", "end_a"),
+          edge("assign_b", "end_b")
+      ));
+
+      String taskID = runtime.run(new TaskRunInput(schema, new LinkedHashMap<String, Object>()));
+      Map<String, Object> outputs = runtime.awaitResult(taskID, 1000L);
+
+      assertThat(outputs).containsEntry("a", "A");
+      assertThat(outputs).containsEntry("b", "B");
+      assertThat(runtime.report(taskID, 0L, 0L).getReports()).containsKeys("assign_a", "assign_b");
+    } finally {
+      runtime.shutdown();
+    }
+  }
+
   private WorkflowSchema schema(WorkflowNodeSchema middle) {
     WorkflowNodeSchema start = node("start_0", "start", null);
     WorkflowNodeSchema end = node("end_0", "end", null);
@@ -242,6 +356,12 @@ class BuiltinControlNodeExecutorTest {
     Map<String, Object> data = new LinkedHashMap<String, Object>();
     data.put("assignments", assignments);
     return data;
+  }
+
+  private Map<String, Object> singleton(String key, Object value) {
+    Map<String, Object> map = new LinkedHashMap<String, Object>();
+    map.put(key, value);
+    return map;
   }
 
   private Map<String, Object> branch(String key, String logic, Map<String, Object>... conditions) {

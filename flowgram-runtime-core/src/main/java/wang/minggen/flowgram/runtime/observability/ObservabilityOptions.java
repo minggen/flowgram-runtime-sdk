@@ -1,5 +1,7 @@
 package wang.minggen.flowgram.runtime.observability;
 
+import wang.minggen.flowgram.runtime.core.RuntimeDefaults;
+
 public class ObservabilityOptions {
   private final int maxLogsPerTask;
   private final int maxEventsPerTask;
@@ -39,10 +41,10 @@ public class ObservabilityOptions {
   }
 
   public static class Builder {
-    private int maxLogsPerTask = 1000;
-    private int maxEventsPerTask = 1000;
-    private int maxSnapshotsPerNode = 20;
-    private int maxPayloadBytes = 64 * 1024;
+    private int maxLogsPerTask = RuntimeDefaults.MAX_LOGS_PER_TASK;
+    private int maxEventsPerTask = RuntimeDefaults.MAX_EVENTS_PER_TASK;
+    private int maxSnapshotsPerNode = RuntimeDefaults.MAX_SNAPSHOTS_PER_NODE;
+    private int maxPayloadBytes = RuntimeDefaults.MAX_PAYLOAD_BYTES;
 
     public Builder maxLogsPerTask(int maxLogsPerTask) {
       this.maxLogsPerTask = maxLogsPerTask;

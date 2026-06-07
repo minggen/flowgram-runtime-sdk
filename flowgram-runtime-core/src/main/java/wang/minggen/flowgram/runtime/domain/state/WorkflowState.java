@@ -27,7 +27,7 @@ public class WorkflowState {
     }
   }
 
-  public void setVariable(String nodeID, String key, Object value, String type, String itemsType) {
+  public synchronized void setVariable(String nodeID, String key, Object value, String type, String itemsType) {
     Map<String, VariableValue> nodeVariables = variables.get(nodeID);
     if (nodeVariables == null) {
       nodeVariables = new LinkedHashMap<String, VariableValue>();
@@ -36,7 +36,7 @@ public class WorkflowState {
     nodeVariables.put(key, new VariableValue(value, type, itemsType));
   }
 
-  public VariableValue resolveRef(List<String> ref) {
+  public synchronized VariableValue resolveRef(List<String> ref) {
     if (ref == null || ref.size() < 2) {
       return null;
     }
@@ -58,7 +58,7 @@ public class WorkflowState {
     return new VariableValue(nested, value.getType(), value.getItemsType());
   }
 
-  public String resolveTemplate(String template) {
+  public synchronized String resolveTemplate(String template) {
     if (template == null) {
       return null;
     }
@@ -74,7 +74,7 @@ public class WorkflowState {
     return result.toString();
   }
 
-  public Map<String, Map<String, Object>> snapshot() {
+  public synchronized Map<String, Map<String, Object>> snapshot() {
     Map<String, Map<String, Object>> snapshot = new LinkedHashMap<String, Map<String, Object>>();
     for (Map.Entry<String, Map<String, VariableValue>> nodeEntry : variables.entrySet()) {
       Map<String, Object> values = new LinkedHashMap<String, Object>();

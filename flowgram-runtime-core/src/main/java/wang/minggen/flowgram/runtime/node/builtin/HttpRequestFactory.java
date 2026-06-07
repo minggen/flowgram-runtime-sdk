@@ -7,9 +7,14 @@ import wang.minggen.flowgram.runtime.util.Strings;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URLEncoder;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 class HttpRequestFactory {
+  private static final Set<String> METHODS_ALLOWING_BODY = new HashSet<String>(
+      Arrays.asList("POST", "PUT", "PATCH", "DELETE"));
 
   HttpRequestData create(HttpNodeConfig config, Map<String, Object> preProcessOverrides) throws Exception {
     Map<String, Object> request = detail(config);
@@ -63,7 +68,7 @@ class HttpRequestFactory {
   }
 
   static boolean allowsRequestBody(String method) {
-    return "POST".equals(method) || "PUT".equals(method) || "PATCH".equals(method) || "DELETE".equals(method);
+    return METHODS_ALLOWING_BODY.contains(method);
   }
 
   static String encode(Map<String, Object> values) throws Exception {

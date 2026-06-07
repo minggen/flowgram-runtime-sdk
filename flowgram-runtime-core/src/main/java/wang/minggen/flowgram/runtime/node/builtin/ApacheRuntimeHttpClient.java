@@ -30,6 +30,9 @@ import java.util.List;
 import java.util.Map;
 
 public class ApacheRuntimeHttpClient implements RuntimeHttpClient {
+  private static final String DEFAULT_USER_AGENT = "flowgram-runtime/1.0";
+  private static final String DEFAULT_ACCEPT = "*/*";
+
   private final PoolingHttpClientConnectionManager connectionManager;
   private final CloseableHttpClient client;
 
@@ -99,9 +102,9 @@ public class ApacheRuntimeHttpClient implements RuntimeHttpClient {
       HttpEntityEnclosingRequestBase entityRequest = entityRequest(method, request.getUri());
       entityRequest.setEntity(new StringEntity(String.valueOf(request.getBody()), RuntimeConstants.DEFAULT_CHARSET));
       httpRequest = entityRequest;
-    } else if ("GET".equals(method)) {
+    } else if (RuntimeConstants.HTTP_GET.equals(method)) {
       httpRequest = new HttpGet(request.getUri());
-    } else if ("POST".equals(method)) {
+    } else if (RuntimeConstants.HTTP_POST.equals(method)) {
       httpRequest = new HttpPost(request.getUri());
     } else if ("PUT".equals(method)) {
       httpRequest = new HttpPut(request.getUri());
@@ -115,8 +118,8 @@ public class ApacheRuntimeHttpClient implements RuntimeHttpClient {
       throw new IllegalArgumentException("HTTP 节点暂不支持请求方法: " + method);
     }
     httpRequest.setConfig(requestConfig(request));
-    httpRequest.setHeader(HttpNodeConstants.HEADER_USER_AGENT, "flowgram-runtime/1.0");
-    httpRequest.setHeader(HttpNodeConstants.HEADER_ACCEPT, "*/*");
+    httpRequest.setHeader(HttpNodeConstants.HEADER_USER_AGENT, DEFAULT_USER_AGENT);
+    httpRequest.setHeader(HttpNodeConstants.HEADER_ACCEPT, DEFAULT_ACCEPT);
     applyHeaders(httpRequest, request.getHeaders());
     return httpRequest;
   }

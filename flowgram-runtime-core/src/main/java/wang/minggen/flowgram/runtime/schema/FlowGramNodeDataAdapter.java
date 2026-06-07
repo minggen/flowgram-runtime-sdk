@@ -1,5 +1,6 @@
 package wang.minggen.flowgram.runtime.schema;
 
+import wang.minggen.flowgram.runtime.core.FlowValueFields;
 import wang.minggen.flowgram.runtime.domain.state.VariableValue;
 import wang.minggen.flowgram.runtime.domain.state.WorkflowState;
 import wang.minggen.flowgram.runtime.expression.ExpressionContext;
@@ -52,20 +53,20 @@ public final class FlowGramNodeDataAdapter {
       return value;
     }
     Map<?, ?> flowValue = (Map<?, ?>) value;
-    Object type = flowValue.get("type");
-    if ("constant".equals(type)) {
-      return flowValue.get("content");
+    Object type = flowValue.get(FlowValueFields.TYPE);
+    if (FlowValueFields.CONSTANT.equals(type)) {
+      return flowValue.get(FlowValueFields.CONTENT);
     }
-    if ("ref".equals(type)) {
-      return resolveRef(flowValue.get("content"), inputs, state);
+    if (FlowValueFields.REF.equals(type)) {
+      return resolveRef(flowValue.get(FlowValueFields.CONTENT), inputs, state);
     }
-    if ("template".equals(type)) {
-      Object content = flowValue.get("content");
+    if (FlowValueFields.TEMPLATE.equals(type)) {
+      Object content = flowValue.get(FlowValueFields.CONTENT);
       return content == null ? null : expressionService.renderTemplate(String.valueOf(content),
           new ExpressionContext(inputs, state));
     }
-    if ("expression".equals(type)) {
-      Object content = flowValue.get("content");
+    if (FlowValueFields.EXPRESSION.equals(type)) {
+      Object content = flowValue.get(FlowValueFields.CONTENT);
       return content == null ? null : expressionService.evaluate(String.valueOf(content),
           new ExpressionContext(inputs, state));
     }
@@ -92,8 +93,8 @@ public final class FlowGramNodeDataAdapter {
                                                         String valuesPath, Map<String, Object> inputs,
                                                         WorkflowState state, ExpressionService expressionService) {
     Object source = read(data, sourcePath);
-    if (source instanceof Map && "ref".equals(((Map<?, ?>) source).get("mode"))) {
-      Object ref = ((Map<?, ?>) source).get("ref");
+    if (source instanceof Map && FlowValueFields.REF.equals(((Map<?, ?>) source).get("mode"))) {
+      Object ref = ((Map<?, ?>) source).get(FlowValueFields.REF);
       Object value = resolveFlowValue(ref, inputs, state, expressionService);
       if (value == null) {
         return new LinkedHashMap<String, Object>();
@@ -125,7 +126,7 @@ public final class FlowGramNodeDataAdapter {
       return null;
     }
     Object current = inputs;
-    int start = raw.size() > 1 && "input".equals(String.valueOf(raw.get(0))) ? 1 : 0;
+    int start = raw.size() > 1 && FlowValueFields.INPUT.equals(String.valueOf(raw.get(0))) ? 1 : 0;
     for (int index = start; index < raw.size(); index++) {
       if (!(current instanceof Map)) {
         return null;

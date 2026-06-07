@@ -6,8 +6,6 @@ import wang.minggen.flowgram.runtime.exception.FlowRuntimeException;
 import java.util.List;
 
 public class FlowRuntimeBridgeAdapter {
-  private static final String BRIDGE_ERROR = "BRIDGE_ERROR";
-
   private final FlowRuntimeBridge bridge;
 
   public FlowRuntimeBridgeAdapter(FlowRuntimeBridge bridge) {
@@ -83,7 +81,7 @@ public class FlowRuntimeBridgeAdapter {
   private <T> BridgeApiResponse<T> failure(Exception exception) {
     String code = exception instanceof FlowRuntimeException
         ? ((FlowRuntimeException) exception).getErrorCode().name()
-        : BRIDGE_ERROR;
+        : BridgeErrorCode.BRIDGE_ERROR.name();
     return BridgeApiResponse.failure(code, exception.getMessage());
   }
 }

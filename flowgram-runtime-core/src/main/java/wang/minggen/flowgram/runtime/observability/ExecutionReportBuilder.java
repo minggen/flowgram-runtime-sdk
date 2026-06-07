@@ -1,5 +1,6 @@
 package wang.minggen.flowgram.runtime.observability;
 
+import wang.minggen.flowgram.runtime.core.ReportFields;
 import wang.minggen.flowgram.runtime.util.Exceptions;
 import wang.minggen.flowgram.runtime.util.Maps;
 
@@ -16,13 +17,13 @@ final class ExecutionReportBuilder {
                             Throwable error, long workflowStartTime, Map<String, CanvasNodeState> nodes,
                             Map<String, List<NodeSnapshot>> snapshots, PayloadLimiter payloadLimiter) {
     Map<String, Object> report = new LinkedHashMap<String, Object>();
-    report.put("id", taskID);
-    report.put("taskID", taskID);
-    report.put("inputs", payloadLimiter.limit(Maps.copy(workflowInputs)));
-    report.put("outputs", payloadLimiter.limit(Maps.copy(workflowOutputs)));
-    report.put("workflowStatus", workflowStatus(done, cancelled, error, workflowStartTime));
-    report.put("reports", nodeReports(nodes, snapshots));
-    report.put("messages", messages(error));
+    report.put(ReportFields.ID, taskID);
+    report.put(ReportFields.TASK_ID, taskID);
+    report.put(ReportFields.INPUTS, payloadLimiter.limit(Maps.copy(workflowInputs)));
+    report.put(ReportFields.OUTPUTS, payloadLimiter.limit(Maps.copy(workflowOutputs)));
+    report.put(ReportFields.WORKFLOW_STATUS, workflowStatus(done, cancelled, error, workflowStartTime));
+    report.put(ReportFields.REPORTS, nodeReports(nodes, snapshots));
+    report.put(ReportFields.MESSAGES, messages(error));
     return report;
   }
 
@@ -32,12 +33,12 @@ final class ExecutionReportBuilder {
     for (Map.Entry<String, CanvasNodeState> entry : nodes.entrySet()) {
       CanvasNodeState state = entry.getValue();
       Map<String, Object> report = new LinkedHashMap<String, Object>();
-      report.put("id", state.getNodeID());
-      report.put("status", workflowStatus(state.getStatus()));
-      report.put("terminated", terminated(state.getStatus()));
-      report.put("startTime", state.getStartTime());
-      report.put("endTime", state.getEndTime());
-      report.put("timeCost", state.getDurationMs());
+      report.put(ReportFields.ID, state.getNodeID());
+      report.put(ReportFields.STATUS, workflowStatus(state.getStatus()));
+      report.put(ReportFields.TERMINATED, terminated(state.getStatus()));
+      report.put(ReportFields.START_TIME, state.getStartTime());
+      report.put(ReportFields.END_TIME, state.getEndTime());
+      report.put(ReportFields.TIME_COST, state.getDurationMs());
       List<NodeSnapshot> nodeSnapshots = snapshots.get(state.getNodeID());
       report.put("snapshots", nodeSnapshots == null ? Collections.<NodeSnapshot>emptyList() : nodeSnapshots);
       reports.put(state.getNodeID(), report);
@@ -49,11 +50,11 @@ final class ExecutionReportBuilder {
                                              long workflowStartTime) {
     long now = System.currentTimeMillis();
     Map<String, Object> status = new LinkedHashMap<String, Object>();
-    status.put("status", error == null ? (cancelled ? "canceled" : (done ? "succeeded" : "processing")) : "failed");
-    status.put("terminated", done || cancelled || error != null);
-    status.put("startTime", workflowStartTime);
-    status.put("endTime", done || cancelled || error != null ? now : 0L);
-    status.put("timeCost", Math.max(0L, now - workflowStartTime));
+    status.put(ReportFields.STATUS, error == null ? (cancelled ? "canceled" : (done ? "succeeded" : "processing")) : "failed");
+    status.put(ReportFields.TERMINATED, done || cancelled || error != null);
+    status.put(ReportFields.START_TIME, workflowStartTime);
+    status.put(ReportFields.END_TIME, done || cancelled || error != null ? now : 0L);
+    status.put(ReportFields.TIME_COST, Math.max(0L, now - workflowStartTime));
     return status;
   }
 
@@ -76,19 +77,19 @@ final class ExecutionReportBuilder {
 
   private Map<String, Object> messages(Throwable error) {
     Map<String, Object> messages = new LinkedHashMap<String, Object>();
-    messages.put("log", Collections.emptyList());
-    messages.put("info", Collections.emptyList());
-    messages.put("debug", Collections.emptyList());
-    messages.put("warning", Collections.emptyList());
+    messages.put(ReportFields.LOG, Collections.emptyList());
+    messages.put(ReportFields.INFO, Collections.emptyList());
+    messages.put(ReportFields.DEBUG, Collections.emptyList());
+    messages.put(ReportFields.WARNING, Collections.emptyList());
     List<Map<String, Object>> errors = new ArrayList<Map<String, Object>>();
     if (error != null) {
       Map<String, Object> message = new LinkedHashMap<String, Object>();
-      message.put("message", error.getMessage());
-      message.put("stackTrace", Exceptions.stackTrace(error));
-      message.put("timestamp", System.currentTimeMillis());
+      message.put(ReportFields.MESSAGE, error.getMessage());
+      message.put(ReportFields.STACK_TRACE, Exceptions.stackTrace(error));
+      message.put(ReportFields.TIMESTAMP, System.currentTimeMillis());
       errors.add(message);
     }
-    messages.put("error", errors);
+    messages.put(ReportFields.ERROR, errors);
     return messages;
   }
 }

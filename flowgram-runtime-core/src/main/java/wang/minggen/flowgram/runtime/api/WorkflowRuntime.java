@@ -1,6 +1,7 @@
 package wang.minggen.flowgram.runtime.api;
 
 import wang.minggen.flowgram.runtime.core.RuntimeConstants;
+import wang.minggen.flowgram.runtime.core.RuntimeDefaults;
 import wang.minggen.flowgram.runtime.domain.validation.ValidationResult;
 import wang.minggen.flowgram.runtime.domain.validation.WorkflowValidator;
 import wang.minggen.flowgram.runtime.exception.FlowRuntimeException;
@@ -12,6 +13,7 @@ import wang.minggen.flowgram.runtime.node.builtin.CodeNodeExecutor;
 import wang.minggen.flowgram.runtime.node.builtin.ConditionNodeExecutor;
 import wang.minggen.flowgram.runtime.node.builtin.HttpNodeExecutor;
 import wang.minggen.flowgram.runtime.node.builtin.LlmNodeExecutor;
+import wang.minggen.flowgram.runtime.node.builtin.LoopNodeExecutor;
 import wang.minggen.flowgram.runtime.observability.CanvasState;
 import wang.minggen.flowgram.runtime.observability.ExecutionEvent;
 import wang.minggen.flowgram.runtime.observability.ExecutionLog;
@@ -40,6 +42,7 @@ import java.util.concurrent.ExecutorService;
 
 public class WorkflowRuntime {
   private final ExecutorService executorService;
+  private final ExecutorService branchExecutorService;
   private final WorkflowValidator validator = new WorkflowValidator();
   private final WorkflowTaskManager taskManager;
   private final WorkflowExecutionEngine executionEngine;
@@ -54,8 +57,15 @@ public class WorkflowRuntime {
                           TaskRetentionOptions taskRetentionOptions,
                           ObservabilityOptions observabilityOptions) {
     this.executorService = executorService == null
-        ? RuntimeExecutors.bounded("flowgram-runtime-worker", 4, 32, 1024)
+        ? RuntimeExecutors.bounded("flowgram-runtime-worker",
+            RuntimeDefaults.WORKER_CORE_THREADS,
+            RuntimeDefaults.WORKER_MAX_THREADS,
+            RuntimeDefaults.WORKER_QUEUE_CAPACITY)
         : executorService;
+    this.branchExecutorService = RuntimeExecutors.bounded("flowgram-runtime-branch",
+        RuntimeDefaults.WORKER_CORE_THREADS,
+        RuntimeDefaults.WORKER_MAX_THREADS,
+        RuntimeDefaults.WORKER_QUEUE_CAPACITY);
     this.taskManager = new WorkflowTaskManager(taskRetentionOptions);
     this.observabilityOptions = observabilityOptions == null ? ObservabilityOptions.defaults() : observabilityOptions;
     int executionSteps = maxExecutionSteps <= 0
@@ -64,6 +74,7 @@ public class WorkflowRuntime {
     this.executionEngine = new WorkflowExecutionEngine(
         new ConcurrentHashMap<String, NodeExecutor>(executors),
         expressionService,
+        branchExecutorService,
         executionSteps);
     collectCloseables(executors.values());
     RuntimeDebugHttpServer server = null;
@@ -181,6 +192,7 @@ public class WorkflowRuntime {
     }
     taskManager.clear();
     closeExecutorResources();
+    branchExecutorService.shutdownNow();
     executorService.shutdownNow();
   }
 
@@ -323,6 +335,7 @@ public class WorkflowRuntime {
         registerDefaultExecutor(new HttpNodeExecutor());
         registerDefaultExecutor(new AssignNodeExecutor(expressionService));
         registerDefaultExecutor(new ConditionNodeExecutor(expressionService));
+        registerDefaultExecutor(new LoopNodeExecutor(expressionService));
       }
       DebugServerConfig debugConfig = DebugServerConfig.builder()
           .host(debugServerHost)

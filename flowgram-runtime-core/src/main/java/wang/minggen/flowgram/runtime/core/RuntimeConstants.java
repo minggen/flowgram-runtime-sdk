@@ -10,7 +10,15 @@ public final class RuntimeConstants {
   public static final String NODE_CONDITION = "condition";
   public static final String NODE_HTTP = "http";
   public static final String NODE_LLM = "llm";
+  public static final String NODE_LOOP = "loop";
+  public static final String NODE_BLOCK_START = "block-start";
+  public static final String NODE_BLOCK_END = "block-end";
   public static final String NODE_GLOBAL = "global";
+  public static final String NODE_LOOP_CONTEXT = "loop";
+  public static final String LOOP_ITEM = "item";
+  public static final String LOOP_INDEX = "index";
+  public static final String DATA_LOOP_FOR = "loopFor";
+  public static final String DATA_LOOP_OUTPUTS = "loopOutputs";
   public static final String NEXT_PORT_ID = "__flow_next_port";
   public static final String PORT_TRUE = "true";
   public static final String PORT_FALSE = "false";

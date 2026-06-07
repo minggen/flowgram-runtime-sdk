@@ -1,6 +1,7 @@
 package wang.minggen.flowgram.runtime.domain.document;
 
 import wang.minggen.flowgram.runtime.schema.WorkflowNodeSchema;
+import wang.minggen.flowgram.runtime.schema.WorkflowEdgeSchema;
 import lombok.Getter;
 
 import java.util.ArrayList;
@@ -14,14 +15,23 @@ public class WorkflowNode {
   private final String id;
   private final String type;
   private final Map<String, Object> data;
+  private final List<WorkflowNodeSchema> blocks;
+  private final List<WorkflowEdgeSchema> edges;
   private final List<WorkflowNode> prev = new ArrayList<WorkflowNode>();
   private final List<WorkflowNode> next = new ArrayList<WorkflowNode>();
+  private final List<WorkflowNode> defaultNext = new ArrayList<WorkflowNode>();
   private final Map<String, WorkflowNode> nextBySourcePortID = new LinkedHashMap<String, WorkflowNode>();
 
   WorkflowNode(WorkflowNodeSchema schema) {
     this.id = schema.getId();
     this.type = schema.getType();
     this.data = schema.getData() == null ? new LinkedHashMap<String, Object>() : schema.getData();
+    this.blocks = schema.getBlocks() == null
+        ? Collections.<WorkflowNodeSchema>emptyList()
+        : schema.getBlocks();
+    this.edges = schema.getEdges() == null
+        ? Collections.<WorkflowEdgeSchema>emptyList()
+        : schema.getEdges();
   }
 
   void addPrev(WorkflowNode node) {
@@ -30,7 +40,9 @@ public class WorkflowNode {
 
   void addNext(WorkflowNode node, String sourcePortID) {
     this.next.add(node);
-    if (sourcePortID != null) {
+    if (sourcePortID == null) {
+      this.defaultNext.add(node);
+    } else {
       this.nextBySourcePortID.put(sourcePortID, node);
     }
   }
@@ -41,6 +53,10 @@ public class WorkflowNode {
 
   public List<WorkflowNode> getNext() {
     return Collections.unmodifiableList(next);
+  }
+
+  public List<WorkflowNode> getDefaultNext() {
+    return Collections.unmodifiableList(defaultNext);
   }
 
   public WorkflowNode getNext(String sourcePortID) {

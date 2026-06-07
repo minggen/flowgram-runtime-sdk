@@ -39,13 +39,15 @@
 - 节点名称、图标、表单、默认数据由前端 registry 维护。
 - 运行时通过 `WorkflowRuntimeService` 调后端接口。
 - 页面模式已支持 `type=log/view/edit`。
-- 前端已有 `registerFlowRuntime`，可注册 `load/save` 和 `nodeRegistries`。
+- 前端已有 `registerFlowRuntime`，可注册 `load/save`、`nodeRegistries` 和服务端组件目录 `components`。
+- server runtime 模式下，内置 `FlowPage` 可以按 URL 参数加载服务端组件目录。
+- 节点面板已支持本地 registry 与服务端 component catalog 合并展示，并具备搜索、分组和禁用原因展示的第一版能力。
 
 主要不足：
 
-- 前端组件注册和后端组件注册没有统一协议。
-- 节点面板缺少动态服务端组件目录。
-- 组件分类、搜索、业务过滤、禁用原因展示能力不足。
+- 前端 `FlowNodeRegistry`、后端 `NodeExecutor`、bridge `ComponentDefinition` 之间还没有完整统一协议。
+- 服务端组件目录已具备第一版，但动态表单、动态 registry 工厂、组件版本兼容和权限策略仍需完善。
+- 组件分类、搜索、业务过滤、禁用原因展示已完成基础能力，仍需继续增强最近使用、收藏、权限解释和远端渲染能力。
 - 画布保存按钮当前仍偏 demo 行为，业务保存链路需要更稳定的 UI 反馈。
 
 ### 3.2 后端 runtime
@@ -64,7 +66,7 @@
 
 主要不足：
 
-- `WorkflowValidator` 校验还比较基础。
+- `WorkflowValidator` 已支持基础结构、重复节点、start 数量和条件分支端口校验，但 executor/component/schema 联合校验仍需继续增强。
 - executor registry 与 bridge component registry 没有统一。
 - task store 已有 memory 治理方向，但还不是完整分布式抽象。
 - report 查询以轮询为主，还没有 SSE/WebSocket 或长轮询。
@@ -84,9 +86,24 @@
 主要不足：
 
 - `ComponentDefinition` 字段较少，无法完整描述前端渲染、表单、端口、输出、运行能力。
-- `ComponentRegistry` 只是列表注册，没有去重、版本、覆盖策略、bizType 过滤。
+- `ComponentRegistry` 已支持按 `type` 覆盖去重、按 `category`/`bizType` 过滤，但缺少版本选择、覆盖策略和冲突提示。
 - `CanvasRepository` 只有 save/load，缺少版本、草稿、历史、删除、列表、权限等能力。
 - bridge 与 debug server/runtime API 尚未形成完整 Spring Boot starter 风格的统一接入面。
+
+### 3.4 当前架构边界
+
+当前模块边界整体合理：
+
+- `flowgram-runtime-core`：运行时核心，包含 schema、domain document/state、validator、执行引擎、node executor SPI、内置节点、观测、debug HTTP server 和内存 store。
+- `flowgram-runtime-bridge`：业务接入层，负责业务画布 `bizType`/`bizId` 保存加载、组件目录注册与过滤、面向 controller/starter 的 adapter。
+- `flowgram-editor`：画布编辑器和运行时前端客户端，负责编辑、节点配置、组件选择、运行日志/报告展示。
+
+需要继续把控的边界：
+
+- core 不应依赖 bridge；bridge 可以依赖 core。
+- debug HTTP server 属于 core 的本地调试能力，业务 API 编排属于 bridge/starter。
+- 前端 `FlowNodeRegistry`、bridge `ComponentDefinition`、core `NodeExecutor` 需要逐步收敛协议，但不应让前端 UI 细节侵入 core executor。
+- `api` 包当前包含入口、执行引擎和任务管理，后续可以把内部执行实现迁往 `engine` 或 internal 包，保持对外 API 更清晰。
 
 ## 4. 核心优化方向
 
@@ -153,9 +170,9 @@ ComponentDefinition {
 建议后端提供组件目录接口：
 
 ```text
-GET /api/components
-GET /api/components?bizType=xxx
-GET /api/components/{type}
+GET /api/runtime/components
+GET /api/runtime/components?bizType=xxx
+GET /api/runtime/components?category=xxx&bizType=xxx
 ```
 
 前端节点面板数据来源改为：
@@ -166,13 +183,8 @@ GET /api/components/{type}
 
 组件面板需要支持：
 
-- 分类展示。
-- 搜索。
-- 最近使用。
-- 收藏。
-- 按 `bizType` 过滤。
-- 按画布模式过滤。
-- 不可用组件展示禁用原因。
+- 已完成第一版：分类展示、搜索、按 `bizType` 拉取服务端目录、不可用组件展示禁用原因。
+- 待增强：最近使用、收藏、按画布模式过滤、权限说明、组件版本兼容提示。
 
 优先级：高。
 
@@ -738,24 +750,23 @@ devserver 模式建议：
 
 ## 7. 推荐下一步
 
-建议下一步先做“组件协议统一”和“画布组件选择”。
+建议下一步先做“组件协议统一”和“运行契约治理”。
 
 原因：
 
 - 这是后续业务扩展的入口。
 - 可以解决前端 registry 和后端 component registry 分裂问题。
 - 可以让业务方通过 bridge 注册组件。
-- 可以让画布按 bizType 动态展示组件。
-- 可以为后续动态表单、输出解构、executor 校验打基础。
+- 画布已可按 bizType 动态展示服务端组件，下一步需要把组件定义、executor 和 schema 校验打通。
+- 可以为后续动态表单、输出解构、executor/component 联合校验打基础。
 
-建议第一版范围控制为：
+建议下一版范围控制为：
 
-- 后端扩展 `ComponentDefinition`。
-- `ComponentRegistry` 支持按 type 去重和 bizType 过滤。
-- debug server/bridge 暴露 components API。
-- 前端新增 `ComponentCatalogService`。
-- 节点面板支持本地 registry + 服务端 component catalog。
-- 组件面板支持分类和搜索。
+- 扩展 `ComponentDefinition` 的 runtime/frontend/ports/permission 元数据。
+- 增加组件版本、覆盖策略和冲突提示。
+- 增强 `WorkflowValidator` 的 executor/component/schema 联合校验。
+- 固化 runtime API/report/flow value 字段常量，避免前后端契约漂移。
+- 服务端返回更多配置元数据后，前端完善远端组件动态表单和动态 registry 工厂。
 
 ## 8. 总结
 
@@ -788,8 +799,8 @@ devserver 模式建议：
 
 下一步：
 
-- 组件选择器补分类、搜索、禁用原因展示。
 - 服务端返回更多配置元数据后，前端继续完善远端组件的动态表单和动态 registry 工厂。
+- 组件选择器继续增强最近使用、收藏、权限说明和版本兼容提示。
 
 ### 2026-06-06 组件选择器体验优化
 
@@ -807,6 +818,32 @@ devserver 模式建议：
 - 前端组件目录合并、搜索、分组单测通过。
 - 前端 `ts-check` 通过。
 - 前端 `lint` 通过，剩余 3 条为历史 unused-disable warning。
+
+### 2026-06-08 架构治理与文档纠偏
+
+已完成：
+
+- 新增 `RuntimeDefaults`，收敛 runtime worker、debug HTTP worker、store、task retention、observability、静态资源 buffer 等默认值。
+- 新增 `RuntimeApiFields`、`ReportFields`、`FlowValueFields`，减少 HTTP API、运行报告和 FlowGram value 结构中的裸字符串。
+- 增强 `WorkflowValidator`，补充节点空值、重复节点 ID、start 数量和 condition 分支端口校验。
+- `ConditionNodeExecutor` 改为基于常量和 `switch` 的 operator 分发，并补齐操作符常量。
+- `RuntimeDebugHttpServer` 抽取统一 endpoint 注册方法，减少重复匿名 handler 注册代码。
+- `InMemoryCanvasRepository` 使用 `CanvasKey` 值对象，避免 `bizType`/`bizId` 包含分隔符时发生 key 碰撞。
+- 新增 `BridgeErrorCode`，统一 bridge 默认错误码。
+- 新增 `LoopNodeExecutor`，将 loop 语义从 `WorkflowExecutionEngine` 下沉到节点执行器，避免引擎按节点类型特判。
+- 新增 `SubWorkflowExecutor` 和 `NodeTraceContext`，复合节点可通过受控接口执行内部子图，并向日志/snapshot 传递 loop 轮次上下文。
+- `WorkflowExecutionEngine` 支持同节点多条无条件出边并行执行，并按出边顺序合并分支输出；带 sourcePort 的条件/分支出边仍按 `branch` 单路选择。
+- `WorkflowState` 的变量读写改为同步访问，避免并行分支共享运行态时出现竞态。
+- 节点运行报告支持按 `loopIteration` 分 tab 查看每次循环内部节点执行情况。
+- 修正文档中关于动态组件目录、组件选择器、ComponentRegistry 过滤能力的过期描述。
+
+已验证：
+
+- `WorkflowValidationTest` 通过。
+- `FlowRuntimeBridgeAdapterTest` 通过。
+- `BuiltinControlNodeExecutorTest` 覆盖 loop 默认执行器、注销 loop 后报错、loop 轮次日志和同节点多出度并行合并。
+- `flowgram-runtime-core,flowgram-runtime-bridge` 全量测试通过。
+- `flowgram-editor` `ts-check` 通过。
 
 下一步：
 

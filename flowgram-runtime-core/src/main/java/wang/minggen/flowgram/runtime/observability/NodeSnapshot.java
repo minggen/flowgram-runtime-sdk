@@ -18,4 +18,12 @@ public class NodeSnapshot {
   private String branch;
   private String error;
   private String stackTrace;
+  private String loopID;
+  private Integer loopIteration;
+  private Object loopItem;
+
+  public NodeSnapshot(String id, String nodeID, Map<String, Object> inputs, Map<String, Object> outputs,
+                      Object data, String branch, String error, String stackTrace) {
+    this(id, nodeID, inputs, outputs, data, branch, error, stackTrace, null, null, null);
+  }
 }

@@ -7,6 +7,7 @@ import wang.minggen.flowgram.runtime.schema.WorkflowSchema;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 public class WorkflowDocument {
@@ -17,11 +18,15 @@ public class WorkflowDocument {
   }
 
   public static WorkflowDocument from(WorkflowSchema schema) {
+    return from(schema.getNodes(), schema.getEdges());
+  }
+
+  public static WorkflowDocument from(List<WorkflowNodeSchema> nodeSchemas, List<WorkflowEdgeSchema> edges) {
     Map<String, WorkflowNode> nodes = new LinkedHashMap<String, WorkflowNode>();
-    for (WorkflowNodeSchema nodeSchema : schema.getNodes()) {
+    for (WorkflowNodeSchema nodeSchema : nodeSchemas) {
       nodes.put(nodeSchema.getId(), new WorkflowNode(nodeSchema));
     }
-    for (WorkflowEdgeSchema edge : schema.getEdges()) {
+    for (WorkflowEdgeSchema edge : edges == null ? java.util.Collections.<WorkflowEdgeSchema>emptyList() : edges) {
       WorkflowNode source = nodes.get(edge.getSourceNodeID());
       WorkflowNode target = nodes.get(edge.getTargetNodeID());
       if (source != null && target != null) {
@@ -46,6 +51,10 @@ public class WorkflowDocument {
 
   public WorkflowNode getEnd() {
     return firstNodeOfType(RuntimeConstants.NODE_END);
+  }
+
+  public WorkflowNode getBlockStart() {
+    return firstNodeOfType(RuntimeConstants.NODE_BLOCK_START);
   }
 
   private WorkflowNode firstNodeOfType(String type) {

@@ -1,5 +1,7 @@
 package wang.minggen.flowgram.runtime.api;
 
+import wang.minggen.flowgram.runtime.core.RuntimeDefaults;
+
 import java.time.Duration;
 
 public class TaskRetentionOptions {
@@ -60,11 +62,11 @@ public class TaskRetentionOptions {
   }
 
   public static class Builder {
-    private Duration runningTimeout = Duration.ofMinutes(30);
-    private Duration succeededTtl = Duration.ofHours(2);
-    private Duration failedTtl = Duration.ofHours(6);
-    private Duration cancelledTtl = Duration.ofMinutes(30);
-    private int maxTasks = 1000;
+    private Duration runningTimeout = RuntimeDefaults.TASK_RUNNING_TIMEOUT;
+    private Duration succeededTtl = RuntimeDefaults.TASK_SUCCEEDED_TTL;
+    private Duration failedTtl = RuntimeDefaults.TASK_FAILED_TTL;
+    private Duration cancelledTtl = RuntimeDefaults.TASK_CANCELLED_TTL;
+    private int maxTasks = RuntimeDefaults.TASK_MAX_SIZE;
 
     public Builder runningTimeout(Duration runningTimeout) {
       this.runningTimeout = runningTimeout;

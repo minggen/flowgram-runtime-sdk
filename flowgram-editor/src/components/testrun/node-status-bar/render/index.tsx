@@ -6,8 +6,8 @@
 import { FC, useMemo, useState } from 'react';
 
 import classnames from 'classnames';
-import { NodeReport, WorkflowStatus } from '@flowgram.ai/runtime-interface';
-import { Tag, Button, Select } from '@douyinfe/semi-ui';
+import { NodeReport, Snapshot, WorkflowStatus } from '@flowgram.ai/runtime-interface';
+import { Tag, Button, Select, Tabs } from '@douyinfe/semi-ui';
 import { IconSpin } from '@douyinfe/semi-icons';
 
 import { NodeStatusHeader } from '../header';
@@ -21,15 +21,35 @@ interface NodeStatusRenderProps {
   report: NodeReport;
 }
 
+interface LoopSnapshot extends Snapshot {
+  loopID?: string;
+  loopIteration?: number;
+  loopItem?: unknown;
+}
+
 const msToSeconds = (ms: number): string => (ms / 1000).toFixed(2) + 's';
 const displayCount = 6;
+const allIterationsKey = 'all';
 
 export const NodeStatusRender: FC<NodeStatusRenderProps> = ({ report }) => {
   const { status: nodeStatus } = report;
   const [currentSnapshotIndex, setCurrentSnapshotIndex] = useState(0);
+  const [activeIterationKey, setActiveIterationKey] = useState(allIterationsKey);
 
-  const snapshots = report.snapshots || [];
+  const snapshots = (report.snapshots || []) as LoopSnapshot[];
   const currentSnapshot = snapshots[currentSnapshotIndex] || snapshots[0];
+  const loopIterations = useMemo(() => {
+    const iterationKeys: number[] = [];
+    const visited = new Set<number>();
+    snapshots.forEach((snapshot) => {
+      if (typeof snapshot.loopIteration !== 'number' || visited.has(snapshot.loopIteration)) {
+        return;
+      }
+      visited.add(snapshot.loopIteration);
+      iterationKeys.push(snapshot.loopIteration);
+    });
+    return iterationKeys;
+  }, [snapshots]);
 
   // 节点 5 个状态
   const isNodePending = nodeStatus === WorkflowStatus.Pending;
@@ -84,27 +104,73 @@ export const NodeStatusRender: FC<NodeStatusRenderProps> = ({ report }) => {
     </Tag>
   );
 
-  const renderSnapshotNavigation = () => {
-    if (snapshots.length <= 1) {
+  const renderLoopTabs = () => {
+    if (loopIterations.length <= 1) {
       return null;
     }
 
-    const count = <p className={styles.count}>共 {snapshots.length} 次</p>;
+    return (
+      <Tabs
+        type="button"
+        size="small"
+        activeKey={activeIterationKey}
+        className={styles.loopTabs}
+        onChange={(key) => {
+          const nextKey = String(key);
+          setActiveIterationKey(nextKey);
+          if (nextKey === allIterationsKey) {
+            setCurrentSnapshotIndex(0);
+            return;
+          }
+          const iteration = Number(nextKey);
+          const nextSnapshotIndex = snapshots.findIndex(
+            (snapshot) => snapshot.loopIteration === iteration
+          );
+          setCurrentSnapshotIndex(nextSnapshotIndex >= 0 ? nextSnapshotIndex : 0);
+        }}
+      >
+        <Tabs.TabPane tab="全部" itemKey={allIterationsKey} />
+        {loopIterations.map((iteration) => (
+          <Tabs.TabPane
+            key={iteration}
+            tab={`第 ${iteration + 1} 次`}
+            itemKey={String(iteration)}
+          />
+        ))}
+      </Tabs>
+    );
+  };
 
-    if (snapshots.length <= displayCount) {
+  const renderSnapshotNavigation = () => {
+    const visibleSnapshots =
+      activeIterationKey === allIterationsKey
+        ? snapshots.map((_, index) => index)
+        : snapshots
+            .map((snapshot, index) =>
+              snapshot.loopIteration === Number(activeIterationKey) ? index : -1
+            )
+            .filter((index) => index >= 0);
+
+    if (visibleSnapshots.length <= 1) {
+      return null;
+    }
+
+    const count = <p className={styles.count}>共 {visibleSnapshots.length} 次</p>;
+
+    if (visibleSnapshots.length <= displayCount) {
       return (
         <>
           {count}
           <div className={styles.snapshotNavigation}>
-            {snapshots.map((_, index) => (
+            {visibleSnapshots.map((snapshotIndex, index) => (
               <Button
-                key={index}
+                key={snapshotIndex}
                 size="small"
-                type={currentSnapshotIndex === index ? 'primary' : 'tertiary'}
-                onClick={() => setCurrentSnapshotIndex(index)}
+                type={currentSnapshotIndex === snapshotIndex ? 'primary' : 'tertiary'}
+                onClick={() => setCurrentSnapshotIndex(snapshotIndex)}
                 className={classnames(styles.snapshotButton, {
-                  [styles.active]: currentSnapshotIndex === index,
-                  [styles.inactive]: currentSnapshotIndex !== index,
+                  [styles.active]: currentSnapshotIndex === snapshotIndex,
+                  [styles.inactive]: currentSnapshotIndex !== snapshotIndex,
                 })}
               >
                 {index + 1}
@@ -120,34 +186,38 @@ export const NodeStatusRender: FC<NodeStatusRenderProps> = ({ report }) => {
       <>
         {count}
         <div className={styles.snapshotNavigation}>
-          {snapshots.slice(0, displayCount).map((_, index) => (
+          {visibleSnapshots.slice(0, displayCount).map((snapshotIndex, index) => (
             <Button
-              key={index}
+              key={snapshotIndex}
               size="small"
               type="tertiary"
-              onClick={() => setCurrentSnapshotIndex(index)}
+              onClick={() => setCurrentSnapshotIndex(snapshotIndex)}
               className={classnames(styles.snapshotButton, {
-                [styles.active]: currentSnapshotIndex === index,
-                [styles.inactive]: currentSnapshotIndex !== index,
+                [styles.active]: currentSnapshotIndex === snapshotIndex,
+                [styles.inactive]: currentSnapshotIndex !== snapshotIndex,
               })}
             >
               {index + 1}
             </Button>
           ))}
           <Select
-            value={currentSnapshotIndex >= displayCount ? currentSnapshotIndex : undefined}
+            value={
+              visibleSnapshots.indexOf(currentSnapshotIndex) >= displayCount
+                ? currentSnapshotIndex
+                : undefined
+            }
             onChange={(value) => setCurrentSnapshotIndex(value as number)}
             className={classnames(styles.snapshotSelect, {
-              [styles.active]: currentSnapshotIndex >= displayCount,
-              [styles.inactive]: currentSnapshotIndex < displayCount,
+              [styles.active]: visibleSnapshots.indexOf(currentSnapshotIndex) >= displayCount,
+              [styles.inactive]: visibleSnapshots.indexOf(currentSnapshotIndex) < displayCount,
             })}
             size="small"
             placeholder="Select"
           >
-            {snapshots.slice(displayCount).map((_, index) => {
+            {visibleSnapshots.slice(displayCount).map((snapshotIndex, index) => {
               const actualIndex = index + displayCount;
               return (
-                <Select.Option key={actualIndex} value={actualIndex}>
+                <Select.Option key={snapshotIndex} value={snapshotIndex}>
                   {actualIndex + 1}
                 </Select.Option>
               );
@@ -176,6 +246,7 @@ export const NodeStatusRender: FC<NodeStatusRenderProps> = ({ report }) => {
         {isNodeFailed && currentSnapshot?.error && (
           <div className={styles.error}>{currentSnapshot.error}</div>
         )}
+        {renderLoopTabs()}
         {renderSnapshotNavigation()}
         <NodeStatusGroup title="Inputs" data={currentSnapshot?.inputs} />
         <NodeStatusGroup title="Outputs" data={currentSnapshot?.outputs} />

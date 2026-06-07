@@ -26,6 +26,9 @@ public class ExecutionLog {
   private Map<String, Object> outputDetail;
   private Object dataDetail;
   private String stackTrace;
+  private String loopID;
+  private Integer loopIteration;
+  private Object loopItem;
 
   public ExecutionLog(long sequence, long timestamp, String taskID, String nodeID, String nodeType,
                       String eventType, String message, String errorMessage) {

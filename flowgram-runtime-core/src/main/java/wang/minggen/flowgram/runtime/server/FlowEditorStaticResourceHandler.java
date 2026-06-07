@@ -1,6 +1,7 @@
 package wang.minggen.flowgram.runtime.server;
 
 import wang.minggen.flowgram.runtime.core.RuntimeConstants;
+import wang.minggen.flowgram.runtime.core.RuntimeDefaults;
 import com.sun.net.httpserver.HttpExchange;
 
 import java.io.ByteArrayOutputStream;
@@ -66,7 +67,7 @@ final class FlowEditorStaticResourceHandler {
 
   private byte[] readAll(InputStream input) throws IOException {
     ByteArrayOutputStream output = new ByteArrayOutputStream();
-    byte[] buffer = new byte[4096];
+    byte[] buffer = new byte[RuntimeDefaults.STATIC_RESOURCE_BUFFER_BYTES];
     int read;
     while ((read = input.read(buffer)) >= 0) {
       output.write(buffer, 0, read);

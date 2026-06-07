@@ -57,6 +57,19 @@ class FlowRuntimeBridgeAdapterTest {
         .containsExactly("http", "crmLead");
   }
 
+  @Test
+  void inMemoryCanvasRepositorySeparatesKeysThatContainDelimiterCharacters() {
+    InMemoryCanvasRepository repository = new InMemoryCanvasRepository();
+    BridgeCanvas first = new BridgeCanvas("a:b", "c", schema());
+    BridgeCanvas second = new BridgeCanvas("a", "b:c", schema());
+
+    repository.save(first);
+    repository.save(second);
+
+    assertThat(repository.load("a:b", "c")).isSameAs(first);
+    assertThat(repository.load("a", "b:c")).isSameAs(second);
+  }
+
   private Map<String, Object> singleton(String key, Object value) {
     Map<String, Object> map = new LinkedHashMap<String, Object>();
     map.put(key, value);

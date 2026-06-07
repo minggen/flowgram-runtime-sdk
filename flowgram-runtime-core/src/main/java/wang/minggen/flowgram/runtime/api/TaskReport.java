@@ -1,5 +1,6 @@
 package wang.minggen.flowgram.runtime.api;
 
+import wang.minggen.flowgram.runtime.core.ReportFields;
 import wang.minggen.flowgram.runtime.observability.CanvasState;
 import wang.minggen.flowgram.runtime.observability.ExecutionEvent;
 import wang.minggen.flowgram.runtime.observability.ExecutionLog;
@@ -33,12 +34,12 @@ public class TaskReport {
     this.canvasState = canvasState;
     this.logs = logs == null ? Collections.<ExecutionLog>emptyList() : logs;
     this.events = events == null ? Collections.<ExecutionEvent>emptyList() : events;
-    this.id = String.valueOf(flowGramReport.get("id"));
-    this.inputs = mapValue(flowGramReport.get("inputs"));
-    this.outputs = mapValue(flowGramReport.get("outputs"));
-    this.workflowStatus = mapValue(flowGramReport.get("workflowStatus"));
-    this.reports = mapValue(flowGramReport.get("reports"));
-    this.messages = mapValue(flowGramReport.get("messages"));
+    this.id = String.valueOf(flowGramReport.get(ReportFields.ID));
+    this.inputs = mapValue(flowGramReport.get(ReportFields.INPUTS));
+    this.outputs = mapValue(flowGramReport.get(ReportFields.OUTPUTS));
+    this.workflowStatus = mapValue(flowGramReport.get(ReportFields.WORKFLOW_STATUS));
+    this.reports = mapValue(flowGramReport.get(ReportFields.REPORTS));
+    this.messages = mapValue(flowGramReport.get(ReportFields.MESSAGES));
   }
 
   public TaskReport(String taskID, CanvasState canvasState, List<ExecutionLog> logs,

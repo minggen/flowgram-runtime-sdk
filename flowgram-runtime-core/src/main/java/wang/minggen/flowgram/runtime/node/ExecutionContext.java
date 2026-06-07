@@ -2,10 +2,13 @@ package wang.minggen.flowgram.runtime.node;
 
 import wang.minggen.flowgram.runtime.domain.state.WorkflowState;
 import wang.minggen.flowgram.runtime.expression.ExpressionService;
+import wang.minggen.flowgram.runtime.schema.WorkflowEdgeSchema;
+import wang.minggen.flowgram.runtime.schema.WorkflowNodeSchema;
 import lombok.Builder;
 import lombok.Value;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 @Value
@@ -18,6 +21,9 @@ public class ExecutionContext {
   Map<String, Object> inputs;
   WorkflowState state;
   ExpressionService expressionService;
+  List<WorkflowNodeSchema> blocks;
+  List<WorkflowEdgeSchema> edges;
+  SubWorkflowExecutor subWorkflowExecutor;
 
   public Map<String, Object> getNodeData() {
     return nodeData == null ? Collections.<String, Object>emptyMap() : nodeData;
@@ -25,5 +31,13 @@ public class ExecutionContext {
 
   public Map<String, Object> getInputs() {
     return inputs == null ? Collections.<String, Object>emptyMap() : inputs;
+  }
+
+  public List<WorkflowNodeSchema> getBlocks() {
+    return blocks == null ? Collections.<WorkflowNodeSchema>emptyList() : blocks;
+  }
+
+  public List<WorkflowEdgeSchema> getEdges() {
+    return edges == null ? Collections.<WorkflowEdgeSchema>emptyList() : edges;
   }
 }
