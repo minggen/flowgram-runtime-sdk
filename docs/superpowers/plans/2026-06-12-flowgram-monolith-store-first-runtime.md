@@ -318,21 +318,21 @@ Commit: `feat: add spring boot runtime starter`
 - Add Redis-compatible store under `api/store/redis`.
 - Test with in-memory Redis client shim.
 
-- [ ] **Step 1: Write failing Redis store compatibility tests**
+- [x] **Step 1: Write failing Redis store compatibility tests**
 
 Assert two `RedisFlowgramStore` instances sharing one `InMemoryRedisStoreClient` can query the same task/log/cancel/lease state.
 
-- [ ] **Step 2: Implement RedisStoreClient abstraction**
+- [x] **Step 2: Implement RedisStoreClient abstraction**
 
 Keep no external Redis dependency in core. Define minimal operations: `get`, `set`, `delete`, `incr`, `expire`, `rpush`, `lrange`, `setIfAbsent`.
 
-- [ ] **Step 3: Implement RedisFlowgramStore**
+- [x] **Step 3: Implement RedisFlowgramStore**
 
 Use Redis-like key conventions from the design document.
 
-- [ ] **Step 4: Run Redis store tests and full core tests**
+- [x] **Step 4: Run Redis store tests and full core tests**
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 Commit: `feat: add redis-compatible flowgram store`
 
