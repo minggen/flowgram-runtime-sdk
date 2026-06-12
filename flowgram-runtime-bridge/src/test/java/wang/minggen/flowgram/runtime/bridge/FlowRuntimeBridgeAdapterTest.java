@@ -30,6 +30,14 @@ class FlowRuntimeBridgeAdapterTest {
     BridgeApiResponse<BridgeCanvas> loadResponse = adapter.loadCanvas("chatbot", "demo");
     assertThat(loadResponse.getData().getSchema().getNodes()).hasSize(2);
 
+    BridgeApiResponse<java.util.List<BridgeCanvas>> canvasList =
+        adapter.listCanvases(CanvasQuery.builder().bizType("chatbot").build());
+    assertThat(canvasList.getData()).extracting(BridgeCanvas::getBizId).containsExactly("demo");
+    assertThat(adapter.canvasHistory("chatbot", "demo").getData())
+        .extracting(CanvasVersion::getVersion)
+        .containsExactly("1");
+    assertThat(adapter.loadCanvasVersion("chatbot", "demo", "1").getData().getBizId()).isEqualTo("demo");
+
     BridgeApiResponse<BridgeRunResult> runResponse =
         adapter.runCanvas(new BridgeRunRequest("chatbot", "demo", singleton("name", "Ada")));
     assertThat(runResponse.isSuccess()).isTrue();
@@ -66,8 +74,12 @@ class FlowRuntimeBridgeAdapterTest {
     repository.save(first);
     repository.save(second);
 
-    assertThat(repository.load("a:b", "c")).isSameAs(first);
-    assertThat(repository.load("a", "b:c")).isSameAs(second);
+    assertThat(repository.load("a:b", "c")).isNotSameAs(first);
+    assertThat(repository.load("a:b", "c").getBizType()).isEqualTo(first.getBizType());
+    assertThat(repository.load("a:b", "c").getBizId()).isEqualTo(first.getBizId());
+    assertThat(repository.load("a", "b:c")).isNotSameAs(second);
+    assertThat(repository.load("a", "b:c").getBizType()).isEqualTo(second.getBizType());
+    assertThat(repository.load("a", "b:c").getBizId()).isEqualTo(second.getBizId());
   }
 
   private Map<String, Object> singleton(String key, Object value) {

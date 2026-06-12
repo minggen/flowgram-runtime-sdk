@@ -3,6 +3,8 @@ package wang.minggen.flowgram.runtime.bridge;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -59,5 +61,35 @@ class ComponentRegistryTest {
     assertThat(registry.list(null, "crm"))
         .extracting(ComponentDefinition::getType)
         .containsExactly("http", "crmLead");
+  }
+
+  @Test
+  void componentDefinitionCarriesExtendedFrontendRuntimePortsAndPermissionMaps() {
+    Map<String, Object> frontend = map("registryType", "form");
+    Map<String, Object> runtime = map("executorType", "http");
+    Map<String, Object> ports = map("inputs", Arrays.asList("url"));
+    Map<String, Object> permission = map("roles", Arrays.asList("admin"));
+
+    ComponentDefinition component = ComponentDefinition.builder()
+        .type("http")
+        .category("base")
+        .title("HTTP 请求")
+        .frontend(frontend)
+        .runtime(runtime)
+        .ports(ports)
+        .permission(permission)
+        .build();
+
+    assertThat(component.getFrontend()).containsEntry("registryType", "form");
+    assertThat(component.getRuntime()).containsEntry("executorType", "http");
+    assertThat(component.getPorts()).containsEntry("inputs", Arrays.asList("url"));
+    assertThat(component.getPermission()).containsEntry("roles", Arrays.asList("admin"));
+    assertThat(ComponentDefinition.builder().type("empty").build().getFrontend()).isEmpty();
+  }
+
+  private Map<String, Object> map(String key, Object value) {
+    Map<String, Object> map = new LinkedHashMap<String, Object>();
+    map.put(key, value);
+    return map;
   }
 }

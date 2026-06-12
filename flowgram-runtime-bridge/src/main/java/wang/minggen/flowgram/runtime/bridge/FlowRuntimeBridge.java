@@ -4,6 +4,8 @@ import wang.minggen.flowgram.runtime.api.TaskRunInput;
 import wang.minggen.flowgram.runtime.api.WorkflowRuntime;
 import wang.minggen.flowgram.runtime.core.RuntimeApiFields;
 import wang.minggen.flowgram.runtime.core.RuntimeConstants;
+import wang.minggen.flowgram.runtime.exception.FlowRuntimeException;
+import wang.minggen.flowgram.runtime.exception.RuntimeErrorCode;
 import wang.minggen.flowgram.runtime.node.NodeExecutor;
 import wang.minggen.flowgram.runtime.server.DebugHttpHandler;
 import wang.minggen.flowgram.runtime.server.DebugHttpRequest;
@@ -49,10 +51,27 @@ public class FlowRuntimeBridge {
     return canvasRepository.load(bizType, bizId);
   }
 
+  public List<BridgeCanvas> listCanvases(CanvasQuery query) {
+    return canvasRepository.list(query);
+  }
+
+  public boolean deleteCanvas(String bizType, String bizId) {
+    return canvasRepository.delete(bizType, bizId);
+  }
+
+  public List<CanvasVersion> canvasHistory(String bizType, String bizId) {
+    return canvasRepository.history(bizType, bizId);
+  }
+
+  public BridgeCanvas loadCanvasVersion(String bizType, String bizId, String version) {
+    return canvasRepository.loadVersion(bizType, bizId, version);
+  }
+
   public BridgeRunResult runCanvas(BridgeRunRequest request) throws Exception {
     BridgeCanvas canvas = loadCanvas(request.getBizType(), request.getBizId());
     if (canvas == null) {
-      throw new IllegalArgumentException("Canvas not found: " + request.getBizType() + "/" + request.getBizId());
+      throw new FlowRuntimeException(RuntimeErrorCode.TASK_NOT_FOUND,
+          "Canvas not found: " + request.getBizType() + "/" + request.getBizId());
     }
     String taskID = runtime.run(new TaskRunInput(canvas.getSchema(), request.getInputs()));
     return new BridgeRunResult(taskID, runtime.awaitResult(taskID, runTimeoutMs));
@@ -79,6 +98,10 @@ public class FlowRuntimeBridge {
                 request.getQuery().get(RuntimeApiFields.BIZ_TYPE));
           }
         });
+  }
+
+  public void shutdown() {
+    runtime.shutdown();
   }
 
   public static class Builder {

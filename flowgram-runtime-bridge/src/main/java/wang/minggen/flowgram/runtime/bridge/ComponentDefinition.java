@@ -19,6 +19,10 @@ public class ComponentDefinition {
   List<String> tags;
   List<String> bizTypes;
   Map<String, Object> config;
+  Map<String, Object> frontend;
+  Map<String, Object> runtime;
+  Map<String, Object> ports;
+  Map<String, Object> permission;
 
   public List<String> getTags() {
     return tags == null ? Collections.<String>emptyList() : tags;
@@ -30,5 +34,21 @@ public class ComponentDefinition {
 
   public Map<String, Object> getConfig() {
     return config == null ? Collections.<String, Object>emptyMap() : config;
+  }
+
+  public Map<String, Object> getFrontend() {
+    return frontend == null ? Collections.<String, Object>emptyMap() : frontend;
+  }
+
+  public Map<String, Object> getRuntime() {
+    return runtime == null ? Collections.<String, Object>emptyMap() : runtime;
+  }
+
+  public Map<String, Object> getPorts() {
+    return ports == null ? Collections.<String, Object>emptyMap() : ports;
+  }
+
+  public Map<String, Object> getPermission() {
+    return permission == null ? Collections.<String, Object>emptyMap() : permission;
   }
 }

@@ -1,17 +1,24 @@
 package wang.minggen.flowgram.runtime.bridge;
 
 import wang.minggen.flowgram.runtime.api.WorkflowRuntime;
+import wang.minggen.flowgram.runtime.exception.FlowRuntimeException;
+import wang.minggen.flowgram.runtime.node.ExecutionContext;
+import wang.minggen.flowgram.runtime.node.ExecutionResult;
+import wang.minggen.flowgram.runtime.node.NodeExecutor;
 import wang.minggen.flowgram.runtime.schema.WorkflowEdgeSchema;
 import wang.minggen.flowgram.runtime.schema.WorkflowNodeSchema;
 import wang.minggen.flowgram.runtime.schema.WorkflowSchema;
 import org.junit.jupiter.api.Test;
 
+import java.io.Closeable;
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class FlowRuntimeBridgeServiceTest {
 
@@ -67,6 +74,33 @@ class FlowRuntimeBridgeServiceTest {
         .containsExactly("crmLead");
   }
 
+  @Test
+  void missingCanvasThrowsRuntimeBusinessError() {
+    FlowRuntimeBridge bridge = FlowRuntimeBridge.builder().build();
+
+    assertThatThrownBy(new org.assertj.core.api.ThrowableAssert.ThrowingCallable() {
+      @Override
+      public void call() throws Throwable {
+        bridge.runCanvas(new BridgeRunRequest("crm", "missing", new LinkedHashMap<String, Object>()));
+      }
+    })
+        .isInstanceOf(FlowRuntimeException.class)
+        .hasMessageContaining("TASK_NOT_FOUND")
+        .hasMessageContaining("Canvas not found: crm/missing");
+  }
+
+  @Test
+  void shutdownClosesRuntimeResources() {
+    CloseTrackingExecutor executor = new CloseTrackingExecutor();
+    FlowRuntimeBridge bridge = FlowRuntimeBridge.builder()
+        .registerExecutor(executor)
+        .build();
+
+    bridge.shutdown();
+
+    assertThat(executor.closed).isTrue();
+  }
+
   private Map<String, Object> singleton(String key, Object value) {
     Map<String, Object> map = new LinkedHashMap<String, Object>();
     map.put(key, value);
@@ -94,5 +128,24 @@ class FlowRuntimeBridgeServiceTest {
     node.setId(id);
     node.setType(type);
     return node;
+  }
+
+  private static class CloseTrackingExecutor implements NodeExecutor, Closeable {
+    private boolean closed;
+
+    @Override
+    public String type() {
+      return "closeTracking";
+    }
+
+    @Override
+    public ExecutionResult execute(ExecutionContext context) {
+      return ExecutionResult.builder().build();
+    }
+
+    @Override
+    public void close() throws IOException {
+      closed = true;
+    }
   }
 }

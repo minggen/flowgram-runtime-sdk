@@ -54,6 +54,38 @@ public class FlowRuntimeBridgeAdapter {
     }
   }
 
+  public BridgeApiResponse<List<BridgeCanvas>> listCanvases(CanvasQuery query) {
+    try {
+      return BridgeApiResponse.success(bridge.listCanvases(query));
+    } catch (Exception exception) {
+      return failure(exception);
+    }
+  }
+
+  public BridgeApiResponse<Boolean> deleteCanvas(String bizType, String bizId) {
+    try {
+      return BridgeApiResponse.success(bridge.deleteCanvas(bizType, bizId));
+    } catch (Exception exception) {
+      return failure(exception);
+    }
+  }
+
+  public BridgeApiResponse<List<CanvasVersion>> canvasHistory(String bizType, String bizId) {
+    try {
+      return BridgeApiResponse.success(bridge.canvasHistory(bizType, bizId));
+    } catch (Exception exception) {
+      return failure(exception);
+    }
+  }
+
+  public BridgeApiResponse<BridgeCanvas> loadCanvasVersion(String bizType, String bizId, String version) {
+    try {
+      return BridgeApiResponse.success(bridge.loadCanvasVersion(bizType, bizId, version));
+    } catch (Exception exception) {
+      return failure(exception);
+    }
+  }
+
   public BridgeApiResponse<BridgeRunResult> runCanvas(BridgeRunRequest request) {
     try {
       return BridgeApiResponse.success(bridge.runCanvas(request));
@@ -76,6 +108,10 @@ public class FlowRuntimeBridgeAdapter {
     } catch (Exception exception) {
       return failure(exception);
     }
+  }
+
+  public void shutdown() {
+    bridge.shutdown();
   }
 
   private <T> BridgeApiResponse<T> failure(Exception exception) {

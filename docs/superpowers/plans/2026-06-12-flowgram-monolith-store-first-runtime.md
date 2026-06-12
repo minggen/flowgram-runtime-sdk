@@ -257,27 +257,27 @@ Commit: `feat: back runtime queries with flowgram store`
 - Modify bridge classes listed above.
 - Test bridge test suite.
 
-- [ ] **Step 1: Write failing canvas repository tests**
+- [x] **Step 1: Write failing canvas repository tests**
 
 Assert `InMemoryCanvasRepository` supports `list`, `delete`, `history`, and `loadVersion`.
 
-- [ ] **Step 2: Write failing bridge lifecycle test**
+- [x] **Step 2: Write failing bridge lifecycle test**
 
 Assert `FlowRuntimeBridge.shutdown()` closes runtime and `runCanvas` throws `FlowRuntimeException`/bridge business error when canvas is missing.
 
-- [ ] **Step 3: Write failing component shape test**
+- [x] **Step 3: Write failing component shape test**
 
 Assert `ComponentDefinition` can carry frontend/runtime/ports/permission maps without losing old fields.
 
-- [ ] **Step 4: Implement bridge extensions**
+- [x] **Step 4: Implement bridge extensions**
 
 Add default methods to keep compatibility, implement in memory repository, expand component definition with optional maps.
 
-- [ ] **Step 5: Run bridge tests**
+- [x] **Step 5: Run bridge tests**
 
 Run: `/bin/sh /Users/wang/Applications/IntelliJ\ IDEA.app/Contents/plugins/maven/lib/maven3/bin/mvn -pl flowgram-runtime-bridge -Dflowgram.editor.build.skip=true test`
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Commit: `feat: expand bridge storage and component contracts`
 
