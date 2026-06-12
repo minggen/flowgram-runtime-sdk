@@ -40,6 +40,11 @@
       <version>4.5.14</version>
     </dependency>
     <dependency>
+      <groupId>commons-logging</groupId>
+      <artifactId>commons-logging</artifactId>
+      <version>1.2</version>
+    </dependency>
+    <dependency>
       <groupId>org.ssssssss</groupId>
       <artifactId>magic-script</artifactId>
       <version>1.9.0</version>

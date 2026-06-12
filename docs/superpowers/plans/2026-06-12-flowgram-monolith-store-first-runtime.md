@@ -288,25 +288,25 @@ Commit: `feat: expand bridge storage and component contracts`
 **Files:**
 - Add starter module and tests.
 
-- [ ] **Step 1: Add Maven module and dependencies**
+- [x] **Step 1: Add Maven module and dependencies**
 
 Add `flowgram-runtime-spring-boot-starter` to root `pom.xml`. Use Spring Boot autoconfigure/test dependencies with versions managed in root dependency management.
 
-- [ ] **Step 2: Write failing auto-configuration tests**
+- [x] **Step 2: Write failing auto-configuration tests**
 
 Use `ApplicationContextRunner` to assert default beans: `FlowgramStore`, `CanvasRepository`, `ComponentRegistry`, `WorkflowRuntime`, `FlowRuntimeBridge`.
 
-- [ ] **Step 3: Implement auto-configuration**
+- [x] **Step 3: Implement auto-configuration**
 
 Add `FlowgramRuntimeAutoConfiguration`, properties, runtime controller, and autoconfigure imports.
 
-- [ ] **Step 4: Write controller smoke tests**
+- [x] **Step 4: Write controller smoke tests**
 
 Assert components endpoint and task run/report endpoint work with memory store.
 
-- [ ] **Step 5: Run starter tests and full Maven tests**
+- [x] **Step 5: Run starter tests and full Maven tests**
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Commit: `feat: add spring boot runtime starter`
 

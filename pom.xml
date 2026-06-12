@@ -12,6 +12,7 @@
   <modules>
     <module>flowgram-runtime-core</module>
     <module>flowgram-runtime-bridge</module>
+    <module>flowgram-runtime-spring-boot-starter</module>
   </modules>
 
   <properties>
@@ -22,7 +23,8 @@
     <assertj.version>3.25.3</assertj.version>
     <lombok.version>1.18.32</lombok.version>
     <mapstruct.version>1.5.5.Final</mapstruct.version>
-    <slf4j.version>2.0.13</slf4j.version>
+    <slf4j.version>1.7.36</slf4j.version>
+    <spring-boot.version>2.7.18</spring-boot.version>
   </properties>
 
   <dependencyManagement>
@@ -30,6 +32,16 @@
       <dependency>
         <groupId>com.fasterxml.jackson.core</groupId>
         <artifactId>jackson-databind</artifactId>
+        <version>${jackson.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.fasterxml.jackson.core</groupId>
+        <artifactId>jackson-core</artifactId>
+        <version>${jackson.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.fasterxml.jackson.core</groupId>
+        <artifactId>jackson-annotations</artifactId>
         <version>${jackson.version}</version>
       </dependency>
       <dependency>
@@ -56,6 +68,13 @@
         <groupId>org.assertj</groupId>
         <artifactId>assertj-core</artifactId>
         <version>${assertj.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-dependencies</artifactId>
+        <version>${spring-boot.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
       </dependency>
     </dependencies>
   </dependencyManagement>
