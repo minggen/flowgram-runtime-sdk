@@ -159,27 +159,27 @@ Commit: `fix: add runtime cancellation and node timeout checks`
 - Modify: `flowgram-runtime-core/src/main/java/wang/minggen/flowgram/runtime/api/WorkflowExecutionEngine.java`
 - Test: `flowgram-runtime-core/src/test/java/wang/minggen/flowgram/runtime/api/WorkflowRuntimeParallelMergeTest.java`
 
-- [ ] **Step 1: Write failing conflict test**
+- [x] **Step 1: Write failing conflict test**
 
 Build a workflow where start branches to two assign nodes that both output `value` with different contents. Assert default merge strategy fails with conflict.
 
-- [ ] **Step 2: Write failing collect-all test**
+- [x] **Step 2: Write failing collect-all test**
 
 Configure runtime builder with `ParallelMergeStrategy.COLLECT_ALL`; assert output contains both branch results under a collection key.
 
-- [ ] **Step 3: Run red tests**
+- [x] **Step 3: Run red tests**
 
 Run focused test.
 
-- [ ] **Step 4: Implement state copy and merge**
+- [x] **Step 4: Implement state copy and merge**
 
 Add `WorkflowState.copy()` or equivalent. Fork one state per branch. Add merge logic for `ERROR_ON_CONFLICT`, `LAST_WINS`, and `COLLECT_ALL`. Cancel remaining branch futures if one branch fails.
 
-- [ ] **Step 5: Run focused and full tests**
+- [x] **Step 5: Run focused and full tests**
 
 Run focused and full core tests.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Commit: `fix: isolate parallel branch state`
 

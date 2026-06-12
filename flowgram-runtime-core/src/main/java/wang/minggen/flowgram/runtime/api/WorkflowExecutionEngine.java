@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Callable;
@@ -40,16 +41,21 @@ class WorkflowExecutionEngine {
   private final ExecutorService nodeExecutorService;
   private final int maxExecutionSteps;
   private final WorkflowExecutionOptions executionOptions;
+  private final ParallelMergeStrategy parallelMergeStrategy;
 
   WorkflowExecutionEngine(Map<String, NodeExecutor> executors, ExpressionService expressionService,
                           ExecutorService branchExecutorService, ExecutorService nodeExecutorService,
-                          int maxExecutionSteps, WorkflowExecutionOptions executionOptions) {
+                          int maxExecutionSteps, WorkflowExecutionOptions executionOptions,
+                          ParallelMergeStrategy parallelMergeStrategy) {
     this.executors = executors;
     this.expressionService = expressionService;
     this.branchExecutorService = branchExecutorService;
     this.nodeExecutorService = nodeExecutorService;
     this.maxExecutionSteps = maxExecutionSteps;
     this.executionOptions = executionOptions == null ? WorkflowExecutionOptions.defaults() : executionOptions;
+    this.parallelMergeStrategy = parallelMergeStrategy == null
+        ? ParallelMergeStrategy.ERROR_ON_CONFLICT
+        : parallelMergeStrategy;
   }
 
   Map<String, Object> execute(String taskID, TaskRunInput input, ExecutionTrace trace,
@@ -244,37 +250,87 @@ class WorkflowExecutionEngine {
                                                       final WorkflowState state, final ExecutionTrace trace,
                                                       final NodeTraceContext traceContext,
                                                       final CancellationToken cancellationToken) throws Exception {
-    List<CompletableFuture<Map<String, Object>>> futures =
-        new ArrayList<CompletableFuture<Map<String, Object>>>();
+    List<CompletableFuture<BranchExecution>> futures =
+        new ArrayList<CompletableFuture<BranchExecution>>();
     for (final WorkflowNode nextNode : nextNodes) {
-      futures.add(CompletableFuture.supplyAsync(new java.util.function.Supplier<Map<String, Object>>() {
+      futures.add(CompletableFuture.supplyAsync(new java.util.function.Supplier<BranchExecution>() {
         @Override
-        public Map<String, Object> get() {
+        public BranchExecution get() {
           try {
-            return executeFrom(taskID, nextNode, Maps.copy(inputs), state, trace, traceContext,
-                cancellationToken);
+            WorkflowState branchState = state.copy();
+            Map<String, Object> outputs = executeFrom(taskID, nextNode, Maps.copy(inputs), branchState, trace,
+                traceContext, cancellationToken);
+            return new BranchExecution(outputs, branchState);
           } catch (Exception exception) {
             throw new CompletionException(exception);
           }
         }
       }, branchExecutorService));
     }
-    Map<String, Object> merged = new LinkedHashMap<String, Object>(inputs);
-    for (CompletableFuture<Map<String, Object>> future : futures) {
+    List<BranchExecution> branchExecutions = new ArrayList<BranchExecution>();
+    for (CompletableFuture<BranchExecution> future : futures) {
       try {
-        merged.putAll(future.get());
+        branchExecutions.add(future.get());
       } catch (java.util.concurrent.ExecutionException exception) {
-        Throwable cause = exception.getCause();
-        if (cause instanceof CompletionException && cause.getCause() != null) {
-          cause = cause.getCause();
-        }
-        if (cause instanceof Exception) {
-          throw (Exception) cause;
-        }
-        throw new RuntimeException(cause);
+        cancelBranchFutures(futures);
+        throw unwrapBranchFailure(exception);
+      }
+    }
+    Map<String, Object> merged = mergeBranchOutputs(inputs, branchExecutions);
+    boolean failOnStateConflict = ParallelMergeStrategy.ERROR_ON_CONFLICT.equals(parallelMergeStrategy);
+    for (BranchExecution branchExecution : branchExecutions) {
+      try {
+        state.mergeFrom(branchExecution.getState(), failOnStateConflict);
+      } catch (IllegalStateException exception) {
+        throw new FlowRuntimeException(RuntimeErrorCode.PARALLEL_MERGE_CONFLICT, exception.getMessage(), exception);
       }
     }
     return merged;
+  }
+
+  private Map<String, Object> mergeBranchOutputs(Map<String, Object> inputs,
+                                                 List<BranchExecution> branchExecutions) {
+    if (ParallelMergeStrategy.COLLECT_ALL.equals(parallelMergeStrategy)) {
+      Map<String, Object> merged = new LinkedHashMap<String, Object>(inputs);
+      List<Map<String, Object>> branchOutputs = new ArrayList<Map<String, Object>>();
+      for (BranchExecution branchExecution : branchExecutions) {
+        branchOutputs.add(Maps.copy(branchExecution.getOutputs()));
+      }
+      merged.put("parallelResults", branchOutputs);
+      return merged;
+    }
+    Map<String, Object> merged = new LinkedHashMap<String, Object>(inputs);
+    boolean failOnConflict = ParallelMergeStrategy.ERROR_ON_CONFLICT.equals(parallelMergeStrategy);
+    for (BranchExecution branchExecution : branchExecutions) {
+      for (Map.Entry<String, Object> entry : branchExecution.getOutputs().entrySet()) {
+        if (failOnConflict && merged.containsKey(entry.getKey())
+            && !Objects.equals(merged.get(entry.getKey()), entry.getValue())) {
+          throw new FlowRuntimeException(RuntimeErrorCode.PARALLEL_MERGE_CONFLICT,
+              "Parallel branch output conflict on key: " + entry.getKey());
+        }
+        merged.put(entry.getKey(), entry.getValue());
+      }
+    }
+    return merged;
+  }
+
+  private void cancelBranchFutures(List<CompletableFuture<BranchExecution>> futures) {
+    for (CompletableFuture<BranchExecution> future : futures) {
+      if (!future.isDone()) {
+        future.cancel(true);
+      }
+    }
+  }
+
+  private Exception unwrapBranchFailure(java.util.concurrent.ExecutionException exception) {
+    Throwable cause = exception.getCause();
+    if (cause instanceof CompletionException && cause.getCause() != null) {
+      cause = cause.getCause();
+    }
+    if (cause instanceof Exception) {
+      return (Exception) cause;
+    }
+    return new RuntimeException(cause);
   }
 
   private boolean startNode(WorkflowNode node) {
@@ -298,5 +354,23 @@ class WorkflowExecutionEngine {
 
   private Map<String, Object> defaultsFromOutputs(Map<String, Object> nodeData, Map<String, Object> fallback) {
     return NodeOutputResolver.applyDeclaredOutputs(nodeData, fallback);
+  }
+
+  private static class BranchExecution {
+    private final Map<String, Object> outputs;
+    private final WorkflowState state;
+
+    BranchExecution(Map<String, Object> outputs, WorkflowState state) {
+      this.outputs = outputs == null ? Maps.emptyLinkedMap() : outputs;
+      this.state = state;
+    }
+
+    Map<String, Object> getOutputs() {
+      return outputs;
+    }
+
+    WorkflowState getState() {
+      return state;
+    }
   }
 }

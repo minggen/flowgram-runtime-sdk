@@ -57,7 +57,8 @@ public class WorkflowRuntime {
                           ExpressionService expressionService, int maxExecutionSteps,
                           TaskRetentionOptions taskRetentionOptions,
                           ObservabilityOptions observabilityOptions,
-                          WorkflowExecutionOptions executionOptions) {
+                          WorkflowExecutionOptions executionOptions,
+                          ParallelMergeStrategy parallelMergeStrategy) {
     this.executorService = executorService == null
         ? RuntimeExecutors.bounded("flowgram-runtime-worker",
             RuntimeDefaults.WORKER_CORE_THREADS,
@@ -83,7 +84,8 @@ public class WorkflowRuntime {
         branchExecutorService,
         nodeExecutorService,
         executionSteps,
-        executionOptions);
+        executionOptions,
+        parallelMergeStrategy);
     collectCloseables(executors.values());
     RuntimeDebugHttpServer server = null;
     DebugServerInfo info = new DebugServerInfo(false, RuntimeConstants.LOCALHOST,
@@ -240,6 +242,7 @@ public class WorkflowRuntime {
     private TaskRetentionOptions taskRetentionOptions = TaskRetentionOptions.defaults();
     private ObservabilityOptions observabilityOptions = ObservabilityOptions.defaults();
     private WorkflowExecutionOptions executionOptions = WorkflowExecutionOptions.defaults();
+    private ParallelMergeStrategy parallelMergeStrategy = ParallelMergeStrategy.ERROR_ON_CONFLICT;
     private boolean registerDefaultExecutors = true;
     private final Map<String, NodeExecutor> executors = new ConcurrentHashMap<String, NodeExecutor>();
     private final Set<String> disabledExecutorTypes = new HashSet<String>();
@@ -266,6 +269,11 @@ public class WorkflowRuntime {
 
     public Builder executionOptions(WorkflowExecutionOptions executionOptions) {
       this.executionOptions = executionOptions;
+      return this;
+    }
+
+    public Builder parallelMergeStrategy(ParallelMergeStrategy parallelMergeStrategy) {
+      this.parallelMergeStrategy = parallelMergeStrategy;
       return this;
     }
 
@@ -364,7 +372,8 @@ public class WorkflowRuntime {
           .flowEditorResourceRoot(debugServerFlowEditorResourceRoot)
           .build();
       return new WorkflowRuntime(executorService, executors, debugServerEnabled, debugConfig,
-          expressionService, maxExecutionSteps, taskRetentionOptions, observabilityOptions, executionOptions);
+          expressionService, maxExecutionSteps, taskRetentionOptions, observabilityOptions, executionOptions,
+          parallelMergeStrategy);
     }
 
     private void registerDefaultExecutor(NodeExecutor executor) {

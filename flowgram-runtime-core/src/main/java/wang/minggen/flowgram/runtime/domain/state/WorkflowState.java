@@ -6,6 +6,7 @@ import wang.minggen.flowgram.runtime.schema.WorkflowSchema;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -84,5 +85,55 @@ public class WorkflowState {
       snapshot.put(nodeEntry.getKey(), values);
     }
     return snapshot;
+  }
+
+  public synchronized WorkflowState copy() {
+    WorkflowState copy = new WorkflowState();
+    for (Map.Entry<String, Map<String, VariableValue>> nodeEntry : variables.entrySet()) {
+      Map<String, VariableValue> nodeVariables = new LinkedHashMap<String, VariableValue>();
+      for (Map.Entry<String, VariableValue> valueEntry : nodeEntry.getValue().entrySet()) {
+        VariableValue value = valueEntry.getValue();
+        nodeVariables.put(valueEntry.getKey(), new VariableValue(value.getValue(),
+            value.getType(), value.getItemsType()));
+      }
+      copy.variables.put(nodeEntry.getKey(), nodeVariables);
+    }
+    return copy;
+  }
+
+  public synchronized void mergeFrom(WorkflowState source, boolean failOnConflict) {
+    if (source == null) {
+      return;
+    }
+    Map<String, Map<String, VariableValue>> sourceVariables = source.copyVariables();
+    for (Map.Entry<String, Map<String, VariableValue>> nodeEntry : sourceVariables.entrySet()) {
+      Map<String, VariableValue> targetVariables = variables.get(nodeEntry.getKey());
+      if (targetVariables == null) {
+        variables.put(nodeEntry.getKey(), nodeEntry.getValue());
+        continue;
+      }
+      for (Map.Entry<String, VariableValue> valueEntry : nodeEntry.getValue().entrySet()) {
+        VariableValue existing = targetVariables.get(valueEntry.getKey());
+        VariableValue incoming = valueEntry.getValue();
+        if (failOnConflict && existing != null && !Objects.equals(existing.getValue(), incoming.getValue())) {
+          throw new IllegalStateException("State merge conflict: " + nodeEntry.getKey() + "." + valueEntry.getKey());
+        }
+        targetVariables.put(valueEntry.getKey(), incoming);
+      }
+    }
+  }
+
+  private synchronized Map<String, Map<String, VariableValue>> copyVariables() {
+    Map<String, Map<String, VariableValue>> copied = new LinkedHashMap<String, Map<String, VariableValue>>();
+    for (Map.Entry<String, Map<String, VariableValue>> nodeEntry : variables.entrySet()) {
+      Map<String, VariableValue> nodeVariables = new LinkedHashMap<String, VariableValue>();
+      for (Map.Entry<String, VariableValue> valueEntry : nodeEntry.getValue().entrySet()) {
+        VariableValue value = valueEntry.getValue();
+        nodeVariables.put(valueEntry.getKey(), new VariableValue(value.getValue(),
+            value.getType(), value.getItemsType()));
+      }
+      copied.put(nodeEntry.getKey(), nodeVariables);
+    }
+    return copied;
   }
 }
