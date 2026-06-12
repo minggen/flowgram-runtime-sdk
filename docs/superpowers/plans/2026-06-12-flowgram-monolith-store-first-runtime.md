@@ -343,22 +343,22 @@ Commit: `feat: add redis-compatible flowgram store`
 **Files:**
 - All changed files.
 
-- [ ] **Step 1: Run core tests**
+- [x] **Step 1: Run core tests**
 
 `/bin/sh /Users/wang/Applications/IntelliJ\ IDEA.app/Contents/plugins/maven/lib/maven3/bin/mvn -pl flowgram-runtime-core -Dflowgram.editor.build.skip=true test`
 
-- [ ] **Step 2: Run bridge tests**
+- [x] **Step 2: Run bridge tests**
 
 `/bin/sh /Users/wang/Applications/IntelliJ\ IDEA.app/Contents/plugins/maven/lib/maven3/bin/mvn -pl flowgram-runtime-bridge -Dflowgram.editor.build.skip=true test`
 
-- [ ] **Step 3: Run full Maven tests**
+- [x] **Step 3: Run full Maven tests**
 
 `/bin/sh /Users/wang/Applications/IntelliJ\ IDEA.app/Contents/plugins/maven/lib/maven3/bin/mvn -Dflowgram.editor.build.skip=true test`
 
-- [ ] **Step 4: Check git status**
+- [x] **Step 4: Check git status**
 
 Confirm only intentional files are changed; do not stage unrelated `flowgram-runtime-core/src/test/resources/` if it remains unrelated.
 
-- [ ] **Step 5: Commit final verification/doc updates if needed**
+- [x] **Step 5: Commit final verification/doc updates if needed**
 
 Commit message depends on remaining changes.
