@@ -8,6 +8,7 @@ import org.ssssssss.script.MagicScriptEngineFactory;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -16,16 +17,27 @@ public class ExpressionService {
 
   private final int maxCacheSize;
   private final Map<String, MagicScript> scripts = new LinkedHashMap<String, MagicScript>();
+  private final ScriptExecutionGuard guard;
 
   public ExpressionService(int maxCacheSize) {
-    this.maxCacheSize = maxCacheSize;
+    this(maxCacheSize, ScriptExecutionOptions.defaults());
   }
 
-  public Object evaluate(String expression, ExpressionContext context) {
+  public ExpressionService(int maxCacheSize, ScriptExecutionOptions options) {
+    this.maxCacheSize = maxCacheSize;
+    this.guard = new ScriptExecutionGuard(options);
+  }
+
+  public Object evaluate(final String expression, final ExpressionContext context) {
     if (expression == null) {
       return null;
     }
-    return script(expression).execute(new MagicScriptContext(variables(context)));
+    return guard.execute(expression, new Callable<Object>() {
+      @Override
+      public Object call() {
+        return script(expression).execute(new MagicScriptContext(variables(context)));
+      }
+    });
   }
 
   public Object resolveValue(Object value, ExpressionContext context) {
@@ -64,11 +76,11 @@ public class ExpressionService {
       if (cached != null) {
         return cached;
       }
+      MagicScript compiled = compile(expression);
       if (scripts.size() >= maxCacheSize) {
         String eldest = scripts.keySet().iterator().next();
         scripts.remove(eldest);
       }
-      MagicScript compiled = compile(expression);
       scripts.put(expression, compiled);
       return compiled;
     }
