@@ -6,14 +6,20 @@ public class HttpClientOptions {
 
   private final int maxTotal;
   private final int maxPerRoute;
+  private final boolean allowPrivateNetwork;
 
-  private HttpClientOptions(int maxTotal, int maxPerRoute) {
+  private HttpClientOptions(int maxTotal, int maxPerRoute, boolean allowPrivateNetwork) {
     this.maxTotal = maxTotal;
     this.maxPerRoute = maxPerRoute;
+    this.allowPrivateNetwork = allowPrivateNetwork;
   }
 
   public static HttpClientOptions defaults() {
-    return new HttpClientOptions(DEFAULT_MAX_TOTAL_CONNECTIONS, DEFAULT_MAX_CONNECTIONS_PER_ROUTE);
+    return builder().build();
+  }
+
+  public static Builder builder() {
+    return new Builder();
   }
 
   public int getMaxTotal() {
@@ -22,5 +28,34 @@ public class HttpClientOptions {
 
   public int getMaxPerRoute() {
     return maxPerRoute;
+  }
+
+  public boolean isAllowPrivateNetwork() {
+    return allowPrivateNetwork;
+  }
+
+  public static class Builder {
+    private int maxTotal = DEFAULT_MAX_TOTAL_CONNECTIONS;
+    private int maxPerRoute = DEFAULT_MAX_CONNECTIONS_PER_ROUTE;
+    private boolean allowPrivateNetwork;
+
+    public Builder maxTotal(int maxTotal) {
+      this.maxTotal = maxTotal;
+      return this;
+    }
+
+    public Builder maxPerRoute(int maxPerRoute) {
+      this.maxPerRoute = maxPerRoute;
+      return this;
+    }
+
+    public Builder allowPrivateNetwork(boolean allowPrivateNetwork) {
+      this.allowPrivateNetwork = allowPrivateNetwork;
+      return this;
+    }
+
+    public HttpClientOptions build() {
+      return new HttpClientOptions(maxTotal, maxPerRoute, allowPrivateNetwork);
+    }
   }
 }

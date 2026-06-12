@@ -70,6 +70,83 @@ class WorkflowValidationTest {
     assertThat(result.getErrors()).contains("Condition edge sourcePortID not found: condition_0/missing");
   }
 
+  @Test
+  void rejectsSelfLoopEdges() {
+    WorkflowSchema schema = new WorkflowSchema();
+    schema.setNodes(Arrays.asList(
+        node("start_0", "start"),
+        node("end_0", "end")
+    ));
+    schema.setEdges(Arrays.asList(
+        edge("start_0", "start_0", null),
+        edge("start_0", "end_0", null)
+    ));
+
+    ValidationResult result = new WorkflowValidator().validate(schema);
+
+    assertThat(result.isValid()).isFalse();
+    assertThat(result.getErrors()).contains("Workflow edge must not be self-loop: start_0");
+  }
+
+  @Test
+  void rejectsCyclesBeforeRuntimeExecution() {
+    WorkflowSchema schema = new WorkflowSchema();
+    schema.setNodes(Arrays.asList(
+        node("start_0", "start"),
+        node("task_a", "assign"),
+        node("task_b", "assign"),
+        node("end_0", "end")
+    ));
+    schema.setEdges(Arrays.asList(
+        edge("start_0", "task_a", null),
+        edge("task_a", "task_b", null),
+        edge("task_b", "task_a", null),
+        edge("start_0", "end_0", null)
+    ));
+
+    ValidationResult result = new WorkflowValidator().validate(schema);
+
+    assertThat(result.isValid()).isFalse();
+    assertThat(result.getErrors()).contains("Workflow schema must not contain cycles: task_a -> task_b -> task_a");
+  }
+
+  @Test
+  void rejectsUnreachableNodes() {
+    WorkflowSchema schema = new WorkflowSchema();
+    schema.setNodes(Arrays.asList(
+        node("start_0", "start"),
+        node("orphan", "assign"),
+        node("end_0", "end")
+    ));
+    schema.setEdges(Arrays.asList(
+        edge("start_0", "end_0", null)
+    ));
+
+    ValidationResult result = new WorkflowValidator().validate(schema);
+
+    assertThat(result.isValid()).isFalse();
+    assertThat(result.getErrors()).contains("Workflow node is unreachable from start: orphan");
+  }
+
+  @Test
+  void rejectsReachableDeadPathsThatCannotReachEnd() {
+    WorkflowSchema schema = new WorkflowSchema();
+    schema.setNodes(Arrays.asList(
+        node("start_0", "start"),
+        node("dangling", "assign"),
+        node("end_0", "end")
+    ));
+    schema.setEdges(Arrays.asList(
+        edge("start_0", "dangling", null),
+        edge("start_0", "end_0", null)
+    ));
+
+    ValidationResult result = new WorkflowValidator().validate(schema);
+
+    assertThat(result.isValid()).isFalse();
+    assertThat(result.getErrors()).contains("Workflow node cannot reach an end node: dangling");
+  }
+
   private WorkflowNodeSchema node(String id, String type) {
     return node(id, type, null);
   }

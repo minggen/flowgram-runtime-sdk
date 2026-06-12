@@ -2,6 +2,9 @@ package wang.minggen.flowgram.runtime.node;
 
 import wang.minggen.flowgram.runtime.api.TaskRunInput;
 import wang.minggen.flowgram.runtime.api.WorkflowRuntime;
+import wang.minggen.flowgram.runtime.node.builtin.ApacheRuntimeHttpClient;
+import wang.minggen.flowgram.runtime.node.builtin.HttpClientOptions;
+import wang.minggen.flowgram.runtime.node.builtin.HttpNodeExecutor;
 import wang.minggen.flowgram.runtime.observability.ExecutionLog;
 import wang.minggen.flowgram.runtime.schema.WorkflowEdgeSchema;
 import wang.minggen.flowgram.runtime.schema.WorkflowNodeSchema;
@@ -107,9 +110,9 @@ class BuiltinNodeExecutorTest {
     });
     server.start();
     try {
-        WorkflowRuntime runtime = WorkflowRuntime.builder().registerDefaultExecutors(true).build();
-        try {
-          Map<String, Object> data = new LinkedHashMap<String, Object>();
+      WorkflowRuntime runtime = localHttpRuntime();
+      try {
+        Map<String, Object> data = new LinkedHashMap<String, Object>();
         data.put("api", map("method", "GET", "url", flow("template",
             "http://127.0.0.1:" + server.getAddress().getPort() + "/hello")));
         data.put("headersText", flow("template", "{}"));
@@ -149,7 +152,7 @@ class BuiltinNodeExecutorTest {
     });
     server.start();
     try {
-      WorkflowRuntime runtime = WorkflowRuntime.builder().registerDefaultExecutors(true).build();
+      WorkflowRuntime runtime = localHttpRuntime();
       Map<String, Object> data = new LinkedHashMap<String, Object>();
       data.put("api", map("method", "POST", "url", flow("template",
           "http://127.0.0.1:" + server.getAddress().getPort() + "/echo")));
@@ -192,7 +195,7 @@ class BuiltinNodeExecutorTest {
     });
     server.start();
     try {
-      WorkflowRuntime runtime = WorkflowRuntime.builder().registerDefaultExecutors(true).build();
+      WorkflowRuntime runtime = localHttpRuntime();
       Map<String, Object> data = new LinkedHashMap<String, Object>();
       data.put("api", map("method", "GET", "url", flow("template",
           "http://127.0.0.1:" + server.getAddress().getPort() + "/inspect")));
@@ -250,7 +253,7 @@ class BuiltinNodeExecutorTest {
     });
     server.start();
     try {
-      WorkflowRuntime runtime = WorkflowRuntime.builder().registerDefaultExecutors(true).build();
+      WorkflowRuntime runtime = localHttpRuntime();
       Map<String, Object> data = new LinkedHashMap<String, Object>();
       data.put("api", map("method", "POST", "url", flow("template",
           "http://127.0.0.1:" + server.getAddress().getPort() + "/secure")));
@@ -297,7 +300,7 @@ class BuiltinNodeExecutorTest {
         }
       }
     });
-    WorkflowRuntime runtime = WorkflowRuntime.builder().registerDefaultExecutors(true).build();
+    WorkflowRuntime runtime = localHttpRuntime();
     try {
       Map<String, Object> data = new LinkedHashMap<String, Object>();
       data.put("api", map("method", "GET", "url", flow("template",
@@ -338,6 +341,15 @@ class BuiltinNodeExecutorTest {
     java.io.InputStream input = exchange.getRequestBody();
     java.util.Scanner scanner = new java.util.Scanner(input, "UTF-8").useDelimiter("\\A");
     return scanner.hasNext() ? scanner.next() : "";
+  }
+
+  private WorkflowRuntime localHttpRuntime() {
+    return WorkflowRuntime.builder()
+        .registerDefaultExecutors(true)
+        .registerExecutor(new HttpNodeExecutor(new ApacheRuntimeHttpClient(HttpClientOptions.builder()
+            .allowPrivateNetwork(true)
+            .build())))
+        .build();
   }
 
   private WorkflowSchema schema(WorkflowNodeSchema middle) {

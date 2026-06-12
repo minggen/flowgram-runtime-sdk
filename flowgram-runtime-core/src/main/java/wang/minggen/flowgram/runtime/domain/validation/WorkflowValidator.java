@@ -72,11 +72,141 @@ public class WorkflowValidator {
         if (!nodeIDs.contains(edge.getTargetNodeID())) {
           errors.add("Edge target node not found: " + edge.getTargetNodeID());
         }
+        if (!isBlank(edge.getSourceNodeID()) && edge.getSourceNodeID().equals(edge.getTargetNodeID())) {
+          errors.add("Workflow edge must not be self-loop: " + edge.getSourceNodeID());
+        }
         validateConditionPort(edge, nodesByID, errors);
       }
     }
+    validateDag(schema, nodesByID, errors);
 
     return errors.isEmpty() ? ValidationResult.valid() : ValidationResult.invalid(errors);
+  }
+
+  private void validateDag(WorkflowSchema schema, Map<String, WorkflowNodeSchema> nodesByID, List<String> errors) {
+    if (nodesByID.isEmpty()) {
+      return;
+    }
+    Map<String, List<String>> next = adjacency(schema, nodesByID, false);
+    detectCycles(next, errors);
+    WorkflowNodeSchema start = singleNodeOfType(nodesByID, RuntimeConstants.NODE_START);
+    if (start == null) {
+      return;
+    }
+    Set<String> reachable = new HashSet<String>();
+    collectReachable(start.getId(), next, reachable);
+    for (String nodeID : nodesByID.keySet()) {
+      if (!reachable.contains(nodeID)) {
+        errors.add("Workflow node is unreachable from start: " + nodeID);
+      }
+    }
+    Map<String, List<String>> previous = adjacency(schema, nodesByID, true);
+    Set<String> canReachEnd = new HashSet<String>();
+    for (WorkflowNodeSchema node : nodesByID.values()) {
+      if (RuntimeConstants.NODE_END.equals(node.getType())) {
+        collectReachable(node.getId(), previous, canReachEnd);
+      }
+    }
+    for (String nodeID : nodesByID.keySet()) {
+      WorkflowNodeSchema node = nodesByID.get(nodeID);
+      if (!RuntimeConstants.NODE_END.equals(node.getType())
+          && reachable.contains(nodeID)
+          && !canReachEnd.contains(nodeID)) {
+        errors.add("Workflow node cannot reach an end node: " + nodeID);
+      }
+    }
+  }
+
+  private Map<String, List<String>> adjacency(WorkflowSchema schema, Map<String, WorkflowNodeSchema> nodesByID,
+                                              boolean reverse) {
+    Map<String, List<String>> result = new LinkedHashMap<String, List<String>>();
+    for (String nodeID : nodesByID.keySet()) {
+      result.put(nodeID, new ArrayList<String>());
+    }
+    if (schema.getEdges() == null) {
+      return result;
+    }
+    for (WorkflowEdgeSchema edge : schema.getEdges()) {
+      if (edge == null
+          || !nodesByID.containsKey(edge.getSourceNodeID())
+          || !nodesByID.containsKey(edge.getTargetNodeID())) {
+        continue;
+      }
+      String source = reverse ? edge.getTargetNodeID() : edge.getSourceNodeID();
+      String target = reverse ? edge.getSourceNodeID() : edge.getTargetNodeID();
+      result.get(source).add(target);
+    }
+    return result;
+  }
+
+  private void detectCycles(Map<String, List<String>> next, List<String> errors) {
+    Set<String> visiting = new HashSet<String>();
+    Set<String> visited = new HashSet<String>();
+    List<String> path = new ArrayList<String>();
+    for (String nodeID : next.keySet()) {
+      if (!visited.contains(nodeID)) {
+        detectCycles(nodeID, next, visiting, visited, path, errors);
+      }
+    }
+  }
+
+  private void detectCycles(String nodeID, Map<String, List<String>> next, Set<String> visiting,
+                            Set<String> visited, List<String> path, List<String> errors) {
+    visiting.add(nodeID);
+    path.add(nodeID);
+    for (String target : next.get(nodeID)) {
+      if (visiting.contains(target)) {
+        errors.add("Workflow schema must not contain cycles: " + cyclePath(path, target));
+      } else if (!visited.contains(target)) {
+        detectCycles(target, next, visiting, visited, path, errors);
+      }
+    }
+    path.remove(path.size() - 1);
+    visiting.remove(nodeID);
+    visited.add(nodeID);
+  }
+
+  private String cyclePath(List<String> path, String repeatedNodeID) {
+    int startIndex = path.indexOf(repeatedNodeID);
+    List<String> cycle = new ArrayList<String>();
+    for (int index = Math.max(0, startIndex); index < path.size(); index++) {
+      cycle.add(path.get(index));
+    }
+    cycle.add(repeatedNodeID);
+    StringBuilder builder = new StringBuilder();
+    for (int index = 0; index < cycle.size(); index++) {
+      if (index > 0) {
+        builder.append(" -> ");
+      }
+      builder.append(cycle.get(index));
+    }
+    return builder.toString();
+  }
+
+  private void collectReachable(String nodeID, Map<String, List<String>> next, Set<String> reachable) {
+    if (!reachable.add(nodeID)) {
+      return;
+    }
+    List<String> targets = next.get(nodeID);
+    if (targets == null) {
+      return;
+    }
+    for (String target : targets) {
+      collectReachable(target, next, reachable);
+    }
+  }
+
+  private WorkflowNodeSchema singleNodeOfType(Map<String, WorkflowNodeSchema> nodesByID, String type) {
+    WorkflowNodeSchema found = null;
+    for (WorkflowNodeSchema node : nodesByID.values()) {
+      if (type.equals(node.getType())) {
+        if (found != null) {
+          return null;
+        }
+        found = node;
+      }
+    }
+    return found;
   }
 
   private void validateConditionPort(WorkflowEdgeSchema edge, Map<String, WorkflowNodeSchema> nodesByID,

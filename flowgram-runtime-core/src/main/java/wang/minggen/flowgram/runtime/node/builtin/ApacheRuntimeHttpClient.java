@@ -23,8 +23,10 @@ import org.apache.http.impl.conn.PoolingHttpClientConnectionManager;
 import org.apache.http.util.EntityUtils;
 
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.SocketException;
 import java.net.URI;
+import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -35,16 +37,17 @@ public class ApacheRuntimeHttpClient implements RuntimeHttpClient {
 
   private final PoolingHttpClientConnectionManager connectionManager;
   private final CloseableHttpClient client;
+  private final HttpClientOptions options;
 
   public ApacheRuntimeHttpClient() {
     this(HttpClientOptions.defaults());
   }
 
   public ApacheRuntimeHttpClient(HttpClientOptions options) {
-    HttpClientOptions clientOptions = options == null ? HttpClientOptions.defaults() : options;
+    this.options = options == null ? HttpClientOptions.defaults() : options;
     this.connectionManager = new PoolingHttpClientConnectionManager();
-    this.connectionManager.setMaxTotal(clientOptions.getMaxTotal());
-    this.connectionManager.setDefaultMaxPerRoute(clientOptions.getMaxPerRoute());
+    this.connectionManager.setMaxTotal(this.options.getMaxTotal());
+    this.connectionManager.setDefaultMaxPerRoute(this.options.getMaxPerRoute());
     this.client = HttpClients.custom()
         .setConnectionManager(connectionManager)
         .disableAutomaticRetries()
@@ -69,6 +72,7 @@ public class ApacheRuntimeHttpClient implements RuntimeHttpClient {
   }
 
   private Map<String, Object> executeHttp(HttpRequestData request) throws IOException {
+    validateRequestTarget(request.getUri());
     int attempts = Math.max(1, request.getRetryTimes() + 1);
     IOException lastException = null;
     for (int attempt = 0; attempt < attempts; attempt++) {
@@ -129,8 +133,68 @@ public class ApacheRuntimeHttpClient implements RuntimeHttpClient {
         .setConnectTimeout(request.getTimeout())
         .setSocketTimeout(request.getTimeout())
         .setConnectionRequestTimeout(request.getTimeout())
-        .setRedirectsEnabled(true)
+        .setRedirectsEnabled(false)
         .build();
+  }
+
+  private void validateRequestTarget(URI uri) {
+    if (uri == null || uri.getScheme() == null
+        || (!"http".equalsIgnoreCase(uri.getScheme()) && !"https".equalsIgnoreCase(uri.getScheme()))) {
+      throw new IllegalArgumentException("HTTP 节点仅支持 http/https URL: "
+          + (uri == null ? "" : uri.getScheme()));
+    }
+    if (uri.getHost() == null || uri.getHost().trim().length() == 0) {
+      throw new IllegalArgumentException("HTTP 节点 URL 缺少 host 或格式非法: " + uri);
+    }
+    if (options.isAllowPrivateNetwork()) {
+      return;
+    }
+    InetAddress[] addresses;
+    try {
+      addresses = InetAddress.getAllByName(uri.getHost());
+    } catch (UnknownHostException exception) {
+      throw new IllegalArgumentException("HTTP 节点无法解析 URL host: " + uri.getHost(), exception);
+    }
+    for (InetAddress address : addresses) {
+      if (unsafeAddress(address)) {
+        throw new IllegalArgumentException("HTTP 节点禁止访问不安全地址: " + uri.getHost());
+      }
+    }
+  }
+
+  private boolean unsafeAddress(InetAddress address) {
+    return address.isAnyLocalAddress()
+        || address.isLoopbackAddress()
+        || address.isLinkLocalAddress()
+        || address.isSiteLocalAddress()
+        || address.isMulticastAddress()
+        || privateIpv4Range(address)
+        || uniqueLocalIpv6Range(address);
+  }
+
+  private boolean privateIpv4Range(InetAddress address) {
+    byte[] bytes = address.getAddress();
+    if (bytes.length != 4) {
+      return false;
+    }
+    int first = bytes[0] & 0xff;
+    int second = bytes[1] & 0xff;
+    return first == 10
+        || (first == 172 && second >= 16 && second <= 31)
+        || (first == 192 && second == 168)
+        || (first == 100 && second >= 64 && second <= 127)
+        || (first == 169 && second == 254)
+        || first == 0
+        || first >= 224;
+  }
+
+  private boolean uniqueLocalIpv6Range(InetAddress address) {
+    byte[] bytes = address.getAddress();
+    if (bytes.length != 16) {
+      return false;
+    }
+    int first = bytes[0] & 0xff;
+    return (first & 0xfe) == 0xfc;
   }
 
   private HttpEntityEnclosingRequestBase entityRequest(final String method, URI uri) {
