@@ -1,6 +1,10 @@
 package wang.minggen.flowgram.runtime.api;
 
 import wang.minggen.flowgram.runtime.core.ReportFields;
+import wang.minggen.flowgram.runtime.api.store.FlowgramStore;
+import wang.minggen.flowgram.runtime.api.store.FlowgramTaskRecord;
+import wang.minggen.flowgram.runtime.api.store.FlowgramTaskStatus;
+import wang.minggen.flowgram.runtime.api.store.MemoryFlowgramStore;
 import wang.minggen.flowgram.runtime.observability.CanvasState;
 import wang.minggen.flowgram.runtime.observability.ExecutionEvent;
 import wang.minggen.flowgram.runtime.observability.ExecutionLog;
@@ -16,24 +20,32 @@ import java.util.concurrent.TimeUnit;
 class WorkflowTaskManager {
   private final WorkflowTaskStore tasks;
   private final TaskRetentionOptions retentionOptions;
+  private final FlowgramStore store;
 
   WorkflowTaskManager() {
-    this(TaskRetentionOptions.defaults());
+    this(TaskRetentionOptions.defaults(), new MemoryFlowgramStore());
   }
 
   WorkflowTaskManager(TaskRetentionOptions retentionOptions) {
+    this(retentionOptions, new MemoryFlowgramStore());
+  }
+
+  WorkflowTaskManager(TaskRetentionOptions retentionOptions, FlowgramStore store) {
     this.retentionOptions = retentionOptions == null ? TaskRetentionOptions.defaults() : retentionOptions;
     this.tasks = new InMemoryWorkflowTaskStore(this.retentionOptions);
+    this.store = store == null ? new MemoryFlowgramStore() : store;
   }
 
   void put(String taskID, CompletableFuture<Map<String, Object>> processing, ExecutionTrace trace,
            Map<String, Object> inputs, CancellationToken cancellationToken) {
     final WorkflowTask task = new WorkflowTask(taskID, processing, trace, inputs, cancellationToken);
     tasks.put(task, retentionOptions.getRunningTimeout());
+    store.createTask(FlowgramTaskRecord.running(taskID, inputs));
     processing.whenComplete(new java.util.function.BiConsumer<Map<String, Object>, Throwable>() {
       @Override
       public void accept(Map<String, Object> result, Throwable throwable) {
         tasks.put(task, retentionOptions.ttlFor(task));
+        persistCompletion(task, result, throwable);
       }
     });
   }
@@ -67,8 +79,12 @@ class WorkflowTaskManager {
     WorkflowTask task = tasks.get(taskID);
     boolean cancellationRequested = task != null && task.getCancellationToken().requestCancellation();
     boolean cancelled = task != null && task.getProcessing().cancel(true);
+    if (taskID != null) {
+      store.requestCancellation(taskID);
+    }
     if (cancelled) {
       tasks.put(task, retentionOptions.getCancelledTtl());
+      store.updateTaskStatus(taskID, FlowgramTaskStatus.CANCELED, null, null);
     }
     return cancelled || cancellationRequested;
   }
@@ -137,5 +153,18 @@ class WorkflowTaskManager {
     report.put(ReportFields.REPORTS, Collections.emptyMap());
     report.put(ReportFields.MESSAGES, messages);
     return report;
+  }
+
+  private void persistCompletion(WorkflowTask task, Map<String, Object> result, Throwable throwable) {
+    if (task.getProcessing().isCancelled()) {
+      store.updateTaskStatus(task.getId(), FlowgramTaskStatus.CANCELED, null, null);
+      return;
+    }
+    if (throwable == null) {
+      store.updateTaskStatus(task.getId(), FlowgramTaskStatus.SUCCEEDED, result, null);
+      return;
+    }
+    Throwable cause = throwable.getCause() == null ? throwable : throwable.getCause();
+    store.updateTaskStatus(task.getId(), FlowgramTaskStatus.FAILED, null, cause.getMessage());
   }
 }

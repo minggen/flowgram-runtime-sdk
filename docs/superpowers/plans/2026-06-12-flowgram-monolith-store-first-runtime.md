@@ -193,25 +193,25 @@ Commit: `fix: isolate parallel branch state`
 - Modify: `WorkflowRuntime.java`
 - Test: `MemoryFlowgramStoreTest.java`
 
-- [ ] **Step 1: Write failing memory store lifecycle tests**
+- [x] **Step 1: Write failing memory store lifecycle tests**
 
 Assert memory store can create task, update running/succeeded/failed status, append logs/events, query since sequence, update canvas state version, set cancellation, acquire/release lease.
 
-- [ ] **Step 2: Run red test**
+- [x] **Step 2: Run red test**
 
 Run `MemoryFlowgramStoreTest`.
 
-- [ ] **Step 3: Implement store interfaces and memory implementation**
+- [x] **Step 3: Implement store interfaces and memory implementation**
 
 Expose `FlowgramStore extends TaskStore, TraceStore, CancellationStore, LeaseStore`. Use existing `InMemoryRuntimeStore` internally. Keep Java 8 compatible POJOs.
 
-- [ ] **Step 4: Wire WorkflowRuntime builder**
+- [x] **Step 4: Wire WorkflowRuntime builder**
 
 Add `WorkflowRuntime.Builder.store(FlowgramStore store)`. Default to `MemoryFlowgramStore`. Keep old APIs compatible.
 
-- [ ] **Step 5: Run focused and full core tests**
+- [x] **Step 5: Run focused and full core tests**
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Commit: `feat: add store-first runtime memory store`
 

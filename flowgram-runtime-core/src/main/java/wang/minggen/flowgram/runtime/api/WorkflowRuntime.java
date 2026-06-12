@@ -2,6 +2,8 @@ package wang.minggen.flowgram.runtime.api;
 
 import wang.minggen.flowgram.runtime.core.RuntimeConstants;
 import wang.minggen.flowgram.runtime.core.RuntimeDefaults;
+import wang.minggen.flowgram.runtime.api.store.FlowgramStore;
+import wang.minggen.flowgram.runtime.api.store.MemoryFlowgramStore;
 import wang.minggen.flowgram.runtime.domain.validation.ValidationResult;
 import wang.minggen.flowgram.runtime.domain.validation.WorkflowValidator;
 import wang.minggen.flowgram.runtime.exception.FlowRuntimeException;
@@ -58,7 +60,8 @@ public class WorkflowRuntime {
                           TaskRetentionOptions taskRetentionOptions,
                           ObservabilityOptions observabilityOptions,
                           WorkflowExecutionOptions executionOptions,
-                          ParallelMergeStrategy parallelMergeStrategy) {
+                          ParallelMergeStrategy parallelMergeStrategy,
+                          FlowgramStore store) {
     this.executorService = executorService == null
         ? RuntimeExecutors.bounded("flowgram-runtime-worker",
             RuntimeDefaults.WORKER_CORE_THREADS,
@@ -73,7 +76,7 @@ public class WorkflowRuntime {
         RuntimeDefaults.WORKER_CORE_THREADS,
         RuntimeDefaults.WORKER_MAX_THREADS,
         RuntimeDefaults.WORKER_QUEUE_CAPACITY);
-    this.taskManager = new WorkflowTaskManager(taskRetentionOptions);
+    this.taskManager = new WorkflowTaskManager(taskRetentionOptions, store);
     this.observabilityOptions = observabilityOptions == null ? ObservabilityOptions.defaults() : observabilityOptions;
     int executionSteps = maxExecutionSteps <= 0
         ? RuntimeConstants.DEFAULT_MAX_EXECUTION_STEPS
@@ -243,6 +246,7 @@ public class WorkflowRuntime {
     private ObservabilityOptions observabilityOptions = ObservabilityOptions.defaults();
     private WorkflowExecutionOptions executionOptions = WorkflowExecutionOptions.defaults();
     private ParallelMergeStrategy parallelMergeStrategy = ParallelMergeStrategy.ERROR_ON_CONFLICT;
+    private FlowgramStore store = new MemoryFlowgramStore();
     private boolean registerDefaultExecutors = true;
     private final Map<String, NodeExecutor> executors = new ConcurrentHashMap<String, NodeExecutor>();
     private final Set<String> disabledExecutorTypes = new HashSet<String>();
@@ -274,6 +278,11 @@ public class WorkflowRuntime {
 
     public Builder parallelMergeStrategy(ParallelMergeStrategy parallelMergeStrategy) {
       this.parallelMergeStrategy = parallelMergeStrategy;
+      return this;
+    }
+
+    public Builder store(FlowgramStore store) {
+      this.store = store;
       return this;
     }
 
@@ -373,7 +382,7 @@ public class WorkflowRuntime {
           .build();
       return new WorkflowRuntime(executorService, executors, debugServerEnabled, debugConfig,
           expressionService, maxExecutionSteps, taskRetentionOptions, observabilityOptions, executionOptions,
-          parallelMergeStrategy);
+          parallelMergeStrategy, store);
     }
 
     private void registerDefaultExecutor(NodeExecutor executor) {
