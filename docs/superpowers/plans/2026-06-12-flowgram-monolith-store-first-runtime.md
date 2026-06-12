@@ -225,27 +225,27 @@ Commit: `feat: add store-first runtime memory store`
 - Modify: `WorkflowRuntime.java`
 - Test: existing runtime observability tests plus new store-backed tests.
 
-- [ ] **Step 1: Write failing store-backed query test**
+- [x] **Step 1: Write failing store-backed query test**
 
 Run a workflow, query `runtime.logs`, `runtime.events`, `runtime.canvasState`, and assert the configured store also contains the same data.
 
-- [ ] **Step 2: Write failing cross-runtime query test**
+- [x] **Step 2: Write failing cross-runtime query test**
 
 Use two `WorkflowRuntime` instances sharing one `MemoryFlowgramStore`; run task in runtime A and query report/logs/events through runtime B.
 
-- [ ] **Step 3: Run red tests**
+- [x] **Step 3: Run red tests**
 
-- [ ] **Step 4: Mirror trace writes into TraceStore**
+- [x] **Step 4: Mirror trace writes into TraceStore**
 
 Add trace sink support or let `WorkflowTaskManager` persist trace snapshots on access. Prefer append on event creation so store is the source of queryable state.
 
-- [ ] **Step 5: Store-backed cancel**
+- [x] **Step 5: Store-backed cancel**
 
 `cancel(taskId)` writes store cancellation flag and cancels local future when present. Runtime execution checks store-backed token.
 
-- [ ] **Step 6: Run focused and full core tests**
+- [x] **Step 6: Run focused and full core tests**
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 Commit: `feat: back runtime queries with flowgram store`
 

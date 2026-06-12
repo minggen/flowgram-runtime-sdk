@@ -33,10 +33,19 @@ public class MemoryFlowgramStore implements FlowgramStore {
 
   @Override
   public void createTask(FlowgramTaskRecord task) {
+    createTask(task, null);
+  }
+
+  @Override
+  public void createTask(FlowgramTaskRecord task, Duration ttl) {
     if (task == null || task.getTaskID() == null) {
       return;
     }
-    tasks.put(task.getTaskID(), task.copy());
+    if (ttl == null) {
+      tasks.put(task.getTaskID(), task.copy());
+    } else {
+      tasks.put(task.getTaskID(), task.copy(), ttl);
+    }
     traceRecord(task.getTaskID());
   }
 
@@ -49,6 +58,12 @@ public class MemoryFlowgramStore implements FlowgramStore {
   @Override
   public void updateTaskStatus(String taskID, FlowgramTaskStatus status, Map<String, Object> outputs,
                                String errorMessage) {
+    updateTaskStatus(taskID, status, outputs, errorMessage, null);
+  }
+
+  @Override
+  public void updateTaskStatus(String taskID, FlowgramTaskStatus status, Map<String, Object> outputs,
+                               String errorMessage, Duration ttl) {
     FlowgramTaskRecord task = tasks.get(taskID);
     if (task == null) {
       task = FlowgramTaskRecord.running(taskID, new LinkedHashMap<String, Object>());
@@ -63,7 +78,11 @@ public class MemoryFlowgramStore implements FlowgramStore {
     if (terminal(status)) {
       task.setCompletedAt(now);
     }
-    tasks.put(taskID, task);
+    if (ttl == null) {
+      tasks.put(taskID, task);
+    } else {
+      tasks.put(taskID, task, ttl);
+    }
   }
 
   @Override

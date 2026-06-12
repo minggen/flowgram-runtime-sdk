@@ -52,6 +52,7 @@ public class WorkflowRuntime {
   private final RuntimeDebugHttpServer debugHttpServer;
   private final DebugServerInfo serverInfo;
   private final ObservabilityOptions observabilityOptions;
+  private final FlowgramStore store;
   private final List<Closeable> closeables = new ArrayList<Closeable>();
 
   private WorkflowRuntime(ExecutorService executorService, Map<String, NodeExecutor> executors,
@@ -76,7 +77,8 @@ public class WorkflowRuntime {
         RuntimeDefaults.WORKER_CORE_THREADS,
         RuntimeDefaults.WORKER_MAX_THREADS,
         RuntimeDefaults.WORKER_QUEUE_CAPACITY);
-    this.taskManager = new WorkflowTaskManager(taskRetentionOptions, store);
+    this.store = store == null ? new MemoryFlowgramStore() : store;
+    this.taskManager = new WorkflowTaskManager(taskRetentionOptions, this.store);
     this.observabilityOptions = observabilityOptions == null ? ObservabilityOptions.defaults() : observabilityOptions;
     int executionSteps = maxExecutionSteps <= 0
         ? RuntimeConstants.DEFAULT_MAX_EXECUTION_STEPS
@@ -113,8 +115,8 @@ public class WorkflowRuntime {
 
   public String run(final TaskRunInput input) {
     final String taskID = UUID.randomUUID().toString();
-    final ExecutionTrace trace = new ExecutionTrace(observabilityOptions);
-    final CancellationToken cancellationToken = new CancellationToken();
+    final ExecutionTrace trace = new ExecutionTrace(observabilityOptions, store);
+    final CancellationToken cancellationToken = new CancellationToken(store, taskID);
     trace.init(input.getSchema());
     CompletableFuture<Map<String, Object>> processing =
         CompletableFuture.supplyAsync(new java.util.function.Supplier<Map<String, Object>>() {
@@ -137,8 +139,8 @@ public class WorkflowRuntime {
 
   public String runNode(final NodeRunInput input) {
     final String taskID = UUID.randomUUID().toString();
-    final ExecutionTrace trace = new ExecutionTrace(observabilityOptions);
-    final CancellationToken cancellationToken = new CancellationToken();
+    final ExecutionTrace trace = new ExecutionTrace(observabilityOptions, store);
+    final CancellationToken cancellationToken = new CancellationToken(store, taskID);
     trace.init(input.getSchema());
     CompletableFuture<Map<String, Object>> processing =
         CompletableFuture.supplyAsync(new java.util.function.Supplier<Map<String, Object>>() {

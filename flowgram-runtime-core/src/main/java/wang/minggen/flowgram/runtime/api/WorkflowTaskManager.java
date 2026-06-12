@@ -40,7 +40,7 @@ class WorkflowTaskManager {
            Map<String, Object> inputs, CancellationToken cancellationToken) {
     final WorkflowTask task = new WorkflowTask(taskID, processing, trace, inputs, cancellationToken);
     tasks.put(task, retentionOptions.getRunningTimeout());
-    store.createTask(FlowgramTaskRecord.running(taskID, inputs));
+    store.createTask(FlowgramTaskRecord.running(taskID, inputs), retentionOptions.getRunningTimeout());
     processing.whenComplete(new java.util.function.BiConsumer<Map<String, Object>, Throwable>() {
       @Override
       public void accept(Map<String, Object> result, Throwable throwable) {
@@ -55,12 +55,28 @@ class WorkflowTaskManager {
     if (task == null) {
       return null;
     }
-    return task.getProcessing().get(timeoutMs, TimeUnit.MILLISECONDS);
+    try {
+      Map<String, Object> result = task.getProcessing().get(timeoutMs, TimeUnit.MILLISECONDS);
+      persistCompletion(task, result, null);
+      return result;
+    } catch (java.util.concurrent.CancellationException exception) {
+      persistCompletion(task, null, exception);
+      throw exception;
+    } catch (java.util.concurrent.ExecutionException exception) {
+      persistCompletion(task, null, exception);
+      throw exception;
+    }
   }
 
   Map<String, Object> result(String taskID) throws Exception {
     WorkflowTask task = tasks.get(taskID);
-    if (task == null || !task.getProcessing().isDone()) {
+    if (task == null) {
+      FlowgramTaskRecord stored = store.task(taskID);
+      return stored != null && FlowgramTaskStatus.SUCCEEDED.equals(stored.getStatus())
+          ? stored.getOutputs()
+          : null;
+    }
+    if (!task.getProcessing().isDone()) {
       return null;
     }
     return task.getProcessing().get();
@@ -68,40 +84,50 @@ class WorkflowTaskManager {
 
   TaskReport report(String taskID, long sinceVersion, long sinceSequence) {
     WorkflowTask task = tasks.get(taskID);
-    Map<String, Object> flowGramReport = task == null
-        ? missingTaskReport(taskID, new IllegalArgumentException("Task not found: " + taskID))
-        : taskReport(taskID, task);
+    Map<String, Object> flowGramReport;
+    if (task == null) {
+      FlowgramTaskRecord stored = store.task(taskID);
+      flowGramReport = stored == null
+          ? missingTaskReport(taskID, new IllegalArgumentException("Task not found: " + taskID))
+          : storedTaskReport(stored);
+    } else {
+      flowGramReport = taskReport(taskID, task);
+    }
     return new TaskReport(taskID, canvasState(taskID, sinceVersion), logs(taskID, sinceSequence),
         events(taskID, sinceSequence), flowGramReport);
   }
 
   boolean cancel(String taskID) {
     WorkflowTask task = tasks.get(taskID);
+    FlowgramTaskRecord stored = store.task(taskID);
     boolean cancellationRequested = task != null && task.getCancellationToken().requestCancellation();
     boolean cancelled = task != null && task.getProcessing().cancel(true);
     if (taskID != null) {
       store.requestCancellation(taskID);
     }
-    if (cancelled) {
+    if (cancelled && task != null) {
       tasks.put(task, retentionOptions.getCancelledTtl());
-      store.updateTaskStatus(taskID, FlowgramTaskStatus.CANCELED, null, null);
     }
-    return cancelled || cancellationRequested;
+    if (cancelled || running(stored)) {
+      store.updateTaskStatus(taskID, FlowgramTaskStatus.CANCELED, null, null,
+          retentionOptions.getCancelledTtl());
+    }
+    return cancelled || cancellationRequested || running(stored);
   }
 
   CanvasState canvasState(String taskID, long sinceVersion) {
     WorkflowTask task = tasks.get(taskID);
-    return task == null ? null : task.getTrace().canvasState(taskID, sinceVersion);
+    return task == null ? store.canvasState(taskID, sinceVersion) : task.getTrace().canvasState(taskID, sinceVersion);
   }
 
   List<ExecutionLog> logs(String taskID, long sinceSequence) {
     WorkflowTask task = tasks.get(taskID);
-    return task == null ? Collections.<ExecutionLog>emptyList() : task.getTrace().logs(sinceSequence);
+    return task == null ? store.logs(taskID, sinceSequence) : task.getTrace().logs(sinceSequence);
   }
 
   List<ExecutionEvent> events(String taskID, long sinceSequence) {
     WorkflowTask task = tasks.get(taskID);
-    return task == null ? Collections.<ExecutionEvent>emptyList() : task.getTrace().events(sinceSequence);
+    return task == null ? store.events(taskID, sinceSequence) : task.getTrace().events(sinceSequence);
   }
 
   void clear() {
@@ -155,16 +181,72 @@ class WorkflowTaskManager {
     return report;
   }
 
+  private Map<String, Object> storedTaskReport(FlowgramTaskRecord task) {
+    long now = System.currentTimeMillis();
+    Map<String, Object> status = Maps.emptyLinkedMap();
+    status.put(ReportFields.STATUS, statusText(task.getStatus()));
+    status.put(ReportFields.TERMINATED, !FlowgramTaskStatus.RUNNING.equals(task.getStatus()));
+    status.put(ReportFields.START_TIME, task.getCreatedAt());
+    status.put(ReportFields.END_TIME, task.getCompletedAt());
+    status.put(ReportFields.TIME_COST, Math.max(0L,
+        (task.getCompletedAt() > 0L ? task.getCompletedAt() : now) - task.getCreatedAt()));
+    Map<String, Object> messages = Maps.emptyLinkedMap();
+    messages.put(ReportFields.LOG, Collections.emptyList());
+    messages.put(ReportFields.INFO, Collections.emptyList());
+    messages.put(ReportFields.DEBUG, Collections.emptyList());
+    messages.put(ReportFields.WARNING, Collections.emptyList());
+    messages.put(ReportFields.ERROR, errorMessages(task));
+    Map<String, Object> report = Maps.emptyLinkedMap();
+    report.put(ReportFields.ID, task.getTaskID());
+    report.put(ReportFields.TASK_ID, task.getTaskID());
+    report.put(ReportFields.INPUTS, task.getInputs());
+    report.put(ReportFields.OUTPUTS, task.getOutputs());
+    report.put(ReportFields.WORKFLOW_STATUS, status);
+    report.put(ReportFields.REPORTS, Collections.emptyMap());
+    report.put(ReportFields.MESSAGES, messages);
+    return report;
+  }
+
+  private List<Map<String, Object>> errorMessages(FlowgramTaskRecord task) {
+    if (!FlowgramTaskStatus.FAILED.equals(task.getStatus()) || task.getErrorMessage() == null) {
+      return Collections.emptyList();
+    }
+    Map<String, Object> message = Maps.emptyLinkedMap();
+    message.put(ReportFields.MESSAGE, task.getErrorMessage());
+    message.put(ReportFields.TIMESTAMP, task.getCompletedAt());
+    return Collections.singletonList(message);
+  }
+
+  private String statusText(FlowgramTaskStatus status) {
+    if (FlowgramTaskStatus.SUCCEEDED.equals(status)) {
+      return "succeeded";
+    }
+    if (FlowgramTaskStatus.FAILED.equals(status)) {
+      return "failed";
+    }
+    if (FlowgramTaskStatus.CANCELED.equals(status)) {
+      return "canceled";
+    }
+    return "processing";
+  }
+
   private void persistCompletion(WorkflowTask task, Map<String, Object> result, Throwable throwable) {
-    if (task.getProcessing().isCancelled()) {
-      store.updateTaskStatus(task.getId(), FlowgramTaskStatus.CANCELED, null, null);
+    if (task.getProcessing().isCancelled() || task.getCancellationToken().isCancellationRequested()) {
+      store.updateTaskStatus(task.getId(), FlowgramTaskStatus.CANCELED, null, null,
+          retentionOptions.getCancelledTtl());
       return;
     }
     if (throwable == null) {
-      store.updateTaskStatus(task.getId(), FlowgramTaskStatus.SUCCEEDED, result, null);
+      store.updateTaskStatus(task.getId(), FlowgramTaskStatus.SUCCEEDED, result, null,
+          retentionOptions.getSucceededTtl());
       return;
     }
     Throwable cause = throwable.getCause() == null ? throwable : throwable.getCause();
-    store.updateTaskStatus(task.getId(), FlowgramTaskStatus.FAILED, null, cause.getMessage());
+    store.updateTaskStatus(task.getId(), FlowgramTaskStatus.FAILED, null, cause.getMessage(),
+        retentionOptions.getFailedTtl());
+  }
+
+  private boolean running(FlowgramTaskRecord task) {
+    return task != null && FlowgramTaskStatus.RUNNING.equals(task.getStatus());
   }
 }

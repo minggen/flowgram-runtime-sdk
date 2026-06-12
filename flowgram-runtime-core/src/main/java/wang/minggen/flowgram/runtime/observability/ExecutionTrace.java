@@ -1,5 +1,6 @@
 package wang.minggen.flowgram.runtime.observability;
 
+import wang.minggen.flowgram.runtime.api.store.TraceStore;
 import wang.minggen.flowgram.runtime.schema.WorkflowNodeSchema;
 import wang.minggen.flowgram.runtime.schema.WorkflowSchema;
 import wang.minggen.flowgram.runtime.util.Exceptions;
@@ -27,15 +28,21 @@ public class ExecutionTrace {
   private final ExecutionReportBuilder reportBuilder = new ExecutionReportBuilder();
   private final ObservabilityOptions options;
   private final PayloadLimiter payloadLimiter;
+  private final TraceStore traceStore;
   private long workflowStartTime;
 
   public ExecutionTrace() {
-    this(ObservabilityOptions.defaults());
+    this(ObservabilityOptions.defaults(), null);
   }
 
   public ExecutionTrace(ObservabilityOptions options) {
+    this(options, null);
+  }
+
+  public ExecutionTrace(ObservabilityOptions options, TraceStore traceStore) {
     this.options = options == null ? ObservabilityOptions.defaults() : options;
     this.payloadLimiter = new PayloadLimiter(this.options);
+    this.traceStore = traceStore;
   }
 
   public synchronized void init(WorkflowSchema schema) {
@@ -76,6 +83,7 @@ public class ExecutionTrace {
     append(taskID, nodeID, nodeType, "NODE_START", "Node started", null,
         "INFO", 0L, inputSummary, null, copy(inputs), null, copyObject(data), null,
         loopID, loopIteration, loopItem);
+    flushCanvasState(taskID);
     LOGGER.info("flowgram node start taskID=" + taskID + " nodeID=" + nodeID + " nodeType=" + nodeType
         + " inputs=" + detail(inputs) + " data=" + dataSummary + " dataDetail=" + detail(data));
   }
@@ -110,6 +118,7 @@ public class ExecutionTrace {
     append(taskID, nodeID, nodeType, "NODE_SUCCESS", "Node succeeded", null,
         "INFO", state.getDurationMs(), inputSummary, outputSummary, copy(inputs), copy(outputs), copyObject(data),
         null, loopID, loopIteration, loopItem);
+    flushCanvasState(taskID);
     LOGGER.info("flowgram node success taskID=" + taskID + " nodeID=" + nodeID + " nodeType=" + nodeType
         + " durationMs=" + state.getDurationMs() + " branch=" + branch + " inputs=" + detail(inputs)
         + " outputs=" + detail(outputs));
@@ -139,6 +148,7 @@ public class ExecutionTrace {
     append(taskID, nodeID, nodeType, "NODE_FAILED", "Node failed", state.getErrorMessage(),
         "ERROR", state.getDurationMs(), inputSummary, null, copy(inputs), null, copyObject(data), stackTrace,
         loopID, loopIteration, loopItem);
+    flushCanvasState(taskID);
     LOGGER.log(Level.SEVERE, "flowgram node failed taskID=" + taskID + " nodeID=" + nodeID
         + " nodeType=" + nodeType + " durationMs=" + state.getDurationMs()
         + " inputs=" + detail(inputs) + " data=" + detail(data) + " error=" + state.getErrorMessage(), throwable);
@@ -261,9 +271,20 @@ public class ExecutionTrace {
     log.setLoopIteration(loopIteration);
     log.setLoopItem(payloadLimiter.limit(loopItem));
     logs.add(log);
-    events.add(new ExecutionEvent(currentSequence, timestamp, taskID, nodeID, nodeType, eventType));
+    ExecutionEvent event = new ExecutionEvent(currentSequence, timestamp, taskID, nodeID, nodeType, eventType);
+    events.add(event);
+    if (traceStore != null) {
+      traceStore.appendLog(taskID, log);
+      traceStore.appendEvent(taskID, event);
+    }
     trim(logs, options.getMaxLogsPerTask());
     trim(events, options.getMaxEventsPerTask());
+  }
+
+  private void flushCanvasState(String taskID) {
+    if (traceStore != null) {
+      traceStore.updateCanvasState(canvasState(taskID, -1L));
+    }
   }
 
   private String summarize(Map<String, Object> value) {
