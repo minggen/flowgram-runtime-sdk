@@ -43,6 +43,7 @@ import java.util.concurrent.ExecutorService;
 public class WorkflowRuntime {
   private final ExecutorService executorService;
   private final ExecutorService branchExecutorService;
+  private final ExecutorService nodeExecutorService;
   private final WorkflowValidator validator = new WorkflowValidator();
   private final WorkflowTaskManager taskManager;
   private final WorkflowExecutionEngine executionEngine;
@@ -55,7 +56,8 @@ public class WorkflowRuntime {
                           boolean debugServerEnabled, DebugServerConfig debugServerConfig,
                           ExpressionService expressionService, int maxExecutionSteps,
                           TaskRetentionOptions taskRetentionOptions,
-                          ObservabilityOptions observabilityOptions) {
+                          ObservabilityOptions observabilityOptions,
+                          WorkflowExecutionOptions executionOptions) {
     this.executorService = executorService == null
         ? RuntimeExecutors.bounded("flowgram-runtime-worker",
             RuntimeDefaults.WORKER_CORE_THREADS,
@@ -63,6 +65,10 @@ public class WorkflowRuntime {
             RuntimeDefaults.WORKER_QUEUE_CAPACITY)
         : executorService;
     this.branchExecutorService = RuntimeExecutors.bounded("flowgram-runtime-branch",
+        RuntimeDefaults.WORKER_CORE_THREADS,
+        RuntimeDefaults.WORKER_MAX_THREADS,
+        RuntimeDefaults.WORKER_QUEUE_CAPACITY);
+    this.nodeExecutorService = RuntimeExecutors.bounded("flowgram-runtime-node",
         RuntimeDefaults.WORKER_CORE_THREADS,
         RuntimeDefaults.WORKER_MAX_THREADS,
         RuntimeDefaults.WORKER_QUEUE_CAPACITY);
@@ -75,7 +81,9 @@ public class WorkflowRuntime {
         new ConcurrentHashMap<String, NodeExecutor>(executors),
         expressionService,
         branchExecutorService,
-        executionSteps);
+        nodeExecutorService,
+        executionSteps,
+        executionOptions);
     collectCloseables(executors.values());
     RuntimeDebugHttpServer server = null;
     DebugServerInfo info = new DebugServerInfo(false, RuntimeConstants.LOCALHOST,
@@ -101,6 +109,7 @@ public class WorkflowRuntime {
   public String run(final TaskRunInput input) {
     final String taskID = UUID.randomUUID().toString();
     final ExecutionTrace trace = new ExecutionTrace(observabilityOptions);
+    final CancellationToken cancellationToken = new CancellationToken();
     trace.init(input.getSchema());
     CompletableFuture<Map<String, Object>> processing =
         CompletableFuture.supplyAsync(new java.util.function.Supplier<Map<String, Object>>() {
@@ -111,19 +120,20 @@ public class WorkflowRuntime {
               throw new FlowRuntimeException(RuntimeErrorCode.SCHEMA_INVALID, validation.getErrors().toString());
             }
             try {
-              return executionEngine.execute(taskID, input, trace);
+              return executionEngine.execute(taskID, input, trace, cancellationToken);
             } catch (Exception exception) {
               throw new CompletionException(exception);
             }
           }
         }, executorService);
-    taskManager.put(taskID, processing, trace, input.getInputs());
+    taskManager.put(taskID, processing, trace, input.getInputs(), cancellationToken);
     return taskID;
   }
 
   public String runNode(final NodeRunInput input) {
     final String taskID = UUID.randomUUID().toString();
     final ExecutionTrace trace = new ExecutionTrace(observabilityOptions);
+    final CancellationToken cancellationToken = new CancellationToken();
     trace.init(input.getSchema());
     CompletableFuture<Map<String, Object>> processing =
         CompletableFuture.supplyAsync(new java.util.function.Supplier<Map<String, Object>>() {
@@ -134,13 +144,13 @@ public class WorkflowRuntime {
               throw new FlowRuntimeException(RuntimeErrorCode.SCHEMA_INVALID, validation.getErrors().toString());
             }
             try {
-              return executionEngine.executeNode(taskID, input, trace);
+              return executionEngine.executeNode(taskID, input, trace, cancellationToken);
             } catch (Exception exception) {
               throw new CompletionException(exception);
             }
           }
         }, executorService);
-    taskManager.put(taskID, processing, trace, input.getInputs());
+    taskManager.put(taskID, processing, trace, input.getInputs(), cancellationToken);
     return taskID;
   }
 
@@ -192,6 +202,7 @@ public class WorkflowRuntime {
     }
     taskManager.clear();
     closeExecutorResources();
+    nodeExecutorService.shutdownNow();
     branchExecutorService.shutdownNow();
     executorService.shutdownNow();
   }
@@ -228,6 +239,7 @@ public class WorkflowRuntime {
     private int scriptCacheSize = RuntimeConstants.DEFAULT_SCRIPT_CACHE_SIZE;
     private TaskRetentionOptions taskRetentionOptions = TaskRetentionOptions.defaults();
     private ObservabilityOptions observabilityOptions = ObservabilityOptions.defaults();
+    private WorkflowExecutionOptions executionOptions = WorkflowExecutionOptions.defaults();
     private boolean registerDefaultExecutors = true;
     private final Map<String, NodeExecutor> executors = new ConcurrentHashMap<String, NodeExecutor>();
     private final Set<String> disabledExecutorTypes = new HashSet<String>();
@@ -249,6 +261,11 @@ public class WorkflowRuntime {
 
     public Builder observabilityOptions(ObservabilityOptions observabilityOptions) {
       this.observabilityOptions = observabilityOptions;
+      return this;
+    }
+
+    public Builder executionOptions(WorkflowExecutionOptions executionOptions) {
+      this.executionOptions = executionOptions;
       return this;
     }
 
@@ -347,7 +364,7 @@ public class WorkflowRuntime {
           .flowEditorResourceRoot(debugServerFlowEditorResourceRoot)
           .build();
       return new WorkflowRuntime(executorService, executors, debugServerEnabled, debugConfig,
-          expressionService, maxExecutionSteps, taskRetentionOptions, observabilityOptions);
+          expressionService, maxExecutionSteps, taskRetentionOptions, observabilityOptions, executionOptions);
     }
 
     private void registerDefaultExecutor(NodeExecutor executor) {

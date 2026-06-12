@@ -15,6 +15,7 @@ class WorkflowTask {
   private final CompletableFuture<Map<String, Object>> processing;
   private final ExecutionTrace trace;
   private final Map<String, Object> inputs;
+  private final CancellationToken cancellationToken;
   private final long createdAt = System.currentTimeMillis();
   private final AtomicLong completedAt = new AtomicLong();
   private final AtomicLong lastAccessAt = new AtomicLong(createdAt);
@@ -23,11 +24,12 @@ class WorkflowTask {
       new AtomicReference<Map<String, Object>>();
 
   WorkflowTask(String id, CompletableFuture<Map<String, Object>> processing, ExecutionTrace trace,
-               Map<String, Object> inputs) {
+               Map<String, Object> inputs, CancellationToken cancellationToken) {
     this.id = id;
     this.processing = processing;
     this.trace = trace;
     this.inputs = inputs;
+    this.cancellationToken = cancellationToken == null ? new CancellationToken() : cancellationToken;
     this.processing.whenComplete(new java.util.function.BiConsumer<Map<String, Object>, Throwable>() {
       @Override
       public void accept(Map<String, Object> result, Throwable throwable) {

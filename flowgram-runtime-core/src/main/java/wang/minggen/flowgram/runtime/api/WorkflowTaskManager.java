@@ -27,8 +27,8 @@ class WorkflowTaskManager {
   }
 
   void put(String taskID, CompletableFuture<Map<String, Object>> processing, ExecutionTrace trace,
-           Map<String, Object> inputs) {
-    final WorkflowTask task = new WorkflowTask(taskID, processing, trace, inputs);
+           Map<String, Object> inputs, CancellationToken cancellationToken) {
+    final WorkflowTask task = new WorkflowTask(taskID, processing, trace, inputs, cancellationToken);
     tasks.put(task, retentionOptions.getRunningTimeout());
     processing.whenComplete(new java.util.function.BiConsumer<Map<String, Object>, Throwable>() {
       @Override
@@ -65,11 +65,12 @@ class WorkflowTaskManager {
 
   boolean cancel(String taskID) {
     WorkflowTask task = tasks.get(taskID);
+    boolean cancellationRequested = task != null && task.getCancellationToken().requestCancellation();
     boolean cancelled = task != null && task.getProcessing().cancel(true);
     if (cancelled) {
       tasks.put(task, retentionOptions.getCancelledTtl());
     }
-    return cancelled;
+    return cancelled || cancellationRequested;
   }
 
   CanvasState canvasState(String taskID, long sinceVersion) {

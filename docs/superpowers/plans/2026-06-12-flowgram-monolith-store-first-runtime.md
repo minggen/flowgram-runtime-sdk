@@ -125,27 +125,27 @@ Commit: `fix: guard script execution`
 - Modify: `flowgram-runtime-core/src/main/java/wang/minggen/flowgram/runtime/api/WorkflowTaskManager.java`
 - Test: `flowgram-runtime-core/src/test/java/wang/minggen/flowgram/runtime/api/WorkflowRuntimeCancellationTest.java`
 
-- [ ] **Step 1: Write failing cancellation test**
+- [x] **Step 1: Write failing cancellation test**
 
 Create a blocking custom executor that checks `context.getCancellationToken().isCancellationRequested()` in a loop. Start a workflow, call `runtime.cancel(taskId)`, and assert the task terminates with cancellation.
 
-- [ ] **Step 2: Write failing node timeout test**
+- [x] **Step 2: Write failing node timeout test**
 
 Create a blocking custom executor that sleeps longer than `defaultNodeTimeoutMs`; assert `awaitResult` fails with a node timeout error.
 
-- [ ] **Step 3: Run red tests**
+- [x] **Step 3: Run red tests**
 
 Run: `/bin/sh /Users/wang/Applications/IntelliJ\ IDEA.app/Contents/plugins/maven/lib/maven3/bin/mvn -pl flowgram-runtime-core -Dflowgram.editor.build.skip=true -Dtest=WorkflowRuntimeCancellationTest test`
 
-- [ ] **Step 4: Implement token and timeout**
+- [x] **Step 4: Implement token and timeout**
 
 Add `CancellationToken` backed by task manager/store state. Add `WorkflowExecutionOptions` with `defaultNodeTimeoutMs`. Pass token and options into `ExecutionContext`. In `WorkflowExecutionEngine`, check cancellation before each node and execute node calls through a bounded future when timeout is configured.
 
-- [ ] **Step 5: Run focused and full tests**
+- [x] **Step 5: Run focused and full tests**
 
 Run focused test and full core test.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Commit: `fix: add runtime cancellation and node timeout checks`
 
