@@ -7,10 +7,12 @@
   <parent>
     <groupId>wang.minggen.flowgram</groupId>
     <artifactId>flowgram-runtime-sdk</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
   </parent>
 
   <artifactId>flowgram-runtime-spring-boot-starter</artifactId>
+  <name>FlowGram Runtime Spring Boot Starter</name>
+  <description>Spring Boot auto-configuration starter for FlowGram Runtime SDK.</description>
 
   <dependencies>
     <dependency>

@@ -4,6 +4,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import wang.minggen.flowgram.runtime.api.WorkflowExecutionOptions;
@@ -108,5 +109,19 @@ public class FlowgramRuntimeAutoConfiguration {
   @ConditionalOnMissingBean
   public FlowgramRuntimeController flowgramRuntimeController(FlowRuntimeBridge bridge, WorkflowRuntime runtime) {
     return new FlowgramRuntimeController(bridge, runtime);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  public FlowgramEmbeddedRuntimeController flowgramEmbeddedRuntimeController(WorkflowRuntime runtime,
+                                                                            FlowRuntimeBridge bridge) {
+    return new FlowgramEmbeddedRuntimeController(runtime, bridge, new com.fasterxml.jackson.databind.ObjectMapper());
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  @ConditionalOnProperty(prefix = "flowgram.editor", name = "enabled", havingValue = "true", matchIfMissing = true)
+  public FlowgramEditorIndexController flowgramEditorIndexController(FlowgramRuntimeProperties properties) {
+    return new FlowgramEditorIndexController(properties);
   }
 }

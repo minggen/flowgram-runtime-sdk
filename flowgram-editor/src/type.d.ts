@@ -14,5 +14,6 @@ interface ImportMeta {
     PUBLIC_RUNTIME_SERVER_DOMAIN?: string;
     PUBLIC_RUNTIME_SERVER_PORT?: string;
     PUBLIC_RUNTIME_SERVER_PROTOCOL?: string;
+    PUBLIC_RUNTIME_API_BASE_PATH?: string;
   };
 }

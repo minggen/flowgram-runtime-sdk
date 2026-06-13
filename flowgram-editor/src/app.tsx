@@ -8,6 +8,7 @@ import { unstableSetCreateRoot } from '@flowgram.ai/form-materials';
 
 import { FlowPage } from './flow-page';
 import { Editor } from './editor';
+import { isFlowPagePath } from './flow-runtime';
 
 /**
  * React 18/19 polyfill for form-materials
@@ -16,4 +17,4 @@ unstableSetCreateRoot(createRoot);
 
 const app = createRoot(document.getElementById('root')!);
 
-app.render(window.location.pathname.endsWith('/flow') ? <FlowPage /> : <Editor />);
+app.render(isFlowPagePath() ? <FlowPage /> : <Editor />);

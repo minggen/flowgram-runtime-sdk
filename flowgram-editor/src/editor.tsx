@@ -12,6 +12,7 @@ import { FlowDocumentJSON, FlowNodeRegistry } from './typings';
 import { nodeRegistries } from './nodes';
 import { initialData } from './initial-data';
 import { useEditorProps } from './hooks';
+import { SaveProvider } from './components/tools/save-context';
 
 export interface EditorProps {
   data?: FlowDocumentJSON;
@@ -33,11 +34,13 @@ export const Editor = ({
   return (
     <div className="doc-free-feature-overview">
       <FreeLayoutEditorProvider {...editorProps}>
-        <div className="demo-container">
-          <DockedPanelLayer>
-            <EditorRenderer className="demo-editor" />
-          </DockedPanelLayer>
-        </div>
+        <SaveProvider value={onSave}>
+          <div className="demo-container">
+            <DockedPanelLayer>
+              <EditorRenderer className="demo-editor" />
+            </DockedPanelLayer>
+          </div>
+        </SaveProvider>
       </FreeLayoutEditorProvider>
     </div>
   );

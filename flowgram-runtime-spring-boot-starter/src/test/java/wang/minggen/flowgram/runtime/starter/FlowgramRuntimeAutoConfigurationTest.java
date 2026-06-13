@@ -42,9 +42,18 @@ class FlowgramRuntimeAutoConfigurationTest {
       assertThat(context).hasSingleBean(WorkflowRuntime.class);
       assertThat(context).hasSingleBean(FlowRuntimeBridge.class);
       assertThat(context).hasSingleBean(FlowgramRuntimeController.class);
+      assertThat(context).hasSingleBean(FlowgramEditorIndexController.class);
       assertThat(context.getBean(RuntimeStore.class)).isInstanceOf(MemoryRuntimeStore.class);
       assertThat(context.getBean(CanvasRepository.class)).isInstanceOf(InMemoryCanvasRepository.class);
     });
+  }
+
+  @Test
+  void forwardsConfiguredEditorPathToEmbeddedIndex() {
+    contextRunner
+        .withPropertyValues("flowgram.editor.path=/designer")
+        .run(context -> assertThat(context.getBean(FlowgramEditorIndexController.class).index())
+            .isEqualTo("forward:/designer/index.html"));
   }
 
   @Test

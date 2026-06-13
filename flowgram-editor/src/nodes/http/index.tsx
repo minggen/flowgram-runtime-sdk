@@ -19,6 +19,7 @@ export const HTTPNodeRegistry: FlowNodeRegistry = {
     description: '发起 HTTP 请求，支持配置 URL、headers、params 和 body。',
   },
   meta: {
+    defaultPorts: [{ type: 'input' }, { type: 'output' }],
     size: {
       width: 360,
       height: 390,

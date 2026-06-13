@@ -96,13 +96,6 @@ export class WorkflowRuntimeService {
     if (this.taskID) {
       await this.taskCancel();
     }
-    const isFormValid = await this.validateForm();
-    if (!isFormValid) {
-      this.resultEmitter.fire({
-        errors: ['表单校验失败'],
-      });
-      return;
-    }
     const schema = {
       ...this.document.toJSON(),
       globalVariable: this.getGlobalVariableSchema(),
@@ -149,14 +142,6 @@ export class WorkflowRuntimeService {
   public async nodeRun(nodeID: string, inputs: WorkflowInputs): Promise<string | undefined> {
     if (this.taskID) {
       await this.taskCancel();
-    }
-    const node = this.document.getAllNodes().find((item) => item.id === nodeID);
-    const isFormValid = await node?.form?.validate();
-    if (isFormValid === false) {
-      this.resultEmitter.fire({
-        errors: ['表单校验失败'],
-      });
-      return;
     }
     const schema = {
       ...this.document.toJSON(),
@@ -205,14 +190,6 @@ export class WorkflowRuntimeService {
         this.stopTaskReportSync();
       }
     }
-  }
-
-  private async validateForm(): Promise<boolean> {
-    const allForms = this.document.getAllNodes().map((node) => node.form);
-    const formValidations = await Promise.all(allForms.map(async (form) => form?.validate()));
-    const validations = formValidations.filter((validation) => validation !== undefined);
-    const isValid = validations.every((validation) => validation);
-    return isValid;
   }
 
   private reset(): void {

@@ -162,7 +162,8 @@ export class WorkflowRuntimeServerClient implements IRuntimeClient {
 
   // Build URL with query parameters
   private url(path: string, queryParams?: Record<string, string | undefined>): string {
-    const baseURL = this.getURL(`/api${path}`);
+    const apiBasePath = this.config.apiBasePath || '/flowgram/api';
+    const baseURL = this.getURL(`${this.normalizeBasePath(apiBasePath)}${path}`);
     if (!queryParams) {
       return baseURL;
     }
@@ -177,6 +178,14 @@ export class WorkflowRuntimeServerClient implements IRuntimeClient {
       return baseURL;
     }
     return `${baseURL}?${searchParams.toString()}`;
+  }
+
+  private normalizeBasePath(path: string): string {
+    if (!path) {
+      return '';
+    }
+    const withLeadingSlash = path.startsWith('/') ? path : `/${path}`;
+    return withLeadingSlash.replace(/\/+$/, '');
   }
 
   private isError(output: unknown | undefined): output is ServerError {

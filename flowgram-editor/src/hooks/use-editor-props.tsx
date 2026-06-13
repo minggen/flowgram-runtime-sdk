@@ -52,6 +52,22 @@ const runtimePluginOptions = () => {
   return createRuntimePlugin({ mode: 'browser' });
 };
 
+function normalizeFlowDocumentData(data: FlowDocumentJSON): FlowDocumentJSON {
+  return migrateConditionJudgementData({
+    ...data,
+    edges: data.edges?.map((edge) => {
+      const normalized = { ...edge };
+      if ((normalized as any).sourcePortID == null) {
+        delete normalized.sourcePortID;
+      }
+      if ((normalized as any).targetPortID == null) {
+        delete normalized.targetPortID;
+      }
+      return normalized;
+    }),
+  });
+}
+
 function migrateConditionJudgementData(data: FlowDocumentJSON): FlowDocumentJSON {
   return {
     ...data,
@@ -107,7 +123,7 @@ export function useEditorProps(
   } = {}
 ): FreeLayoutProps {
   const migratedInitialData = useMemo(
-    () => migrateConditionJudgementData(initialData),
+    () => normalizeFlowDocumentData(initialData),
     [initialData]
   );
   return useMemo<FreeLayoutProps>(

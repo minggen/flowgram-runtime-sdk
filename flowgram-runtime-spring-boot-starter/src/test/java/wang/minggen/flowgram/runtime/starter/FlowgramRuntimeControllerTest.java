@@ -8,11 +8,13 @@ import wang.minggen.flowgram.runtime.bridge.BridgeCanvas;
 import wang.minggen.flowgram.runtime.bridge.BridgeRunRequest;
 import wang.minggen.flowgram.runtime.bridge.BridgeRunResult;
 import wang.minggen.flowgram.runtime.bridge.ComponentDefinition;
+import wang.minggen.flowgram.runtime.domain.validation.ValidationResult;
 import wang.minggen.flowgram.runtime.schema.WorkflowEdgeSchema;
 import wang.minggen.flowgram.runtime.schema.WorkflowNodeSchema;
 import wang.minggen.flowgram.runtime.schema.WorkflowSchema;
 
 import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -61,9 +63,38 @@ class FlowgramRuntimeControllerTest {
         });
   }
 
+  @Test
+  void embeddedRuntimeEndpointsAcceptEditorSchema() {
+    contextRunner.run(context -> {
+      FlowgramEmbeddedRuntimeController controller = context.getBean(FlowgramEmbeddedRuntimeController.class);
+      WorkflowSchema schema = schema();
+      schema.setNodes(new ArrayList<WorkflowNodeSchema>(schema.getNodes()));
+      schema.getNodes().add(node("comment_0", "comment"));
+      schema.getNodes().add(node("group_0", "group"));
+
+      ValidationResult validation = controller.validate(runtimeRequest(schema, singleton("name", "Ada")));
+      assertThat(validation.isValid()).as(String.valueOf(validation.getErrors())).isTrue();
+
+      Map<String, Object> run = controller.run(runtimeRequest(schema, singleton("name", "Ada")));
+      assertThat(run).containsKey("taskID");
+
+      String taskID = String.valueOf(run.get("taskID"));
+      assertThat(controller.result(taskID).get("outputs")).isEqualTo(singleton("name", "Ada"));
+      assertThat(controller.report(taskID, -1L, -1L).getWorkflowStatus()).containsEntry("status", "succeeded");
+      assertThat(controller.components("base", null)).isEmpty();
+    });
+  }
+
   private Map<String, Object> singleton(String key, Object value) {
     Map<String, Object> map = new LinkedHashMap<String, Object>();
     map.put(key, value);
+    return map;
+  }
+
+  private Map<String, Object> runtimeRequest(WorkflowSchema schema, Map<String, Object> inputs) {
+    Map<String, Object> map = new LinkedHashMap<String, Object>();
+    map.put("schema", schema);
+    map.put("inputs", inputs);
     return map;
   }
 

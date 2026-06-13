@@ -24,6 +24,7 @@ import { Comment } from './comment';
 import { AutoLayout } from './auto-layout';
 import { ProblemButton } from '../problem-panel';
 import { DownloadTool } from './download';
+import { Save } from './save';
 
 export const DemoTools = () => {
   const { history, playground } = useClientContext();
@@ -76,6 +77,7 @@ export const DemoTools = () => {
         </Tooltip>
         <ProblemButton />
         <DownloadTool />
+        <Save disabled={playground.config.readonly} />
         <Divider layout="vertical" style={{ height: '16px' }} margin={3} />
         <AddNode disabled={playground.config.readonly} />
         <Divider layout="vertical" style={{ height: '16px' }} margin={3} />

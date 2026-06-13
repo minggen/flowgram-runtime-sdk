@@ -1,5 +1,6 @@
 package wang.minggen.flowgram.runtime.schema;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
@@ -35,5 +36,26 @@ class WorkflowSchemaDeserializeTest {
     assertThat(schema.getEdges().get(0).getSourcePortID()).isEqualTo("out");
     assertThat(schema.getEdges().get(0).getTargetPortID()).isEqualTo("in");
     assertThat(schema.getGlobalVariable().getProperties()).containsKey("tenant");
+  }
+
+  @Test
+  void preservesEditorExtensionFieldsWhenRoundTrippingWorkflowSchema() throws Exception {
+    String json = "{"
+        + "\"viewport\":{\"zoom\":2},"
+        + "\"nodes\":[{\"id\":\"node_0\",\"type\":\"group\","
+        + "\"meta\":{\"position\":{\"x\":1,\"y\":2},\"size\":{\"width\":240,\"height\":150}},"
+        + "\"parentID\":\"root\",\"data\":{\"title\":\"Group\"}}],"
+        + "\"edges\":[{\"sourceNodeID\":\"node_0\",\"targetNodeID\":\"node_1\",\"label\":\"ok\"}],"
+        + "\"groups\":[{\"id\":\"group_0\",\"title\":\"Group\",\"blockIDs\":[\"node_0\"]}]"
+        + "}";
+
+    WorkflowSchema schema = objectMapper.readValue(json, WorkflowSchema.class);
+    JsonNode serialized = objectMapper.readTree(objectMapper.writeValueAsString(schema));
+
+    assertThat(serialized.get("viewport").get("zoom").asInt()).isEqualTo(2);
+    assertThat(serialized.get("nodes").get(0).get("meta").get("size").get("width").asInt()).isEqualTo(240);
+    assertThat(serialized.get("nodes").get(0).get("parentID").asText()).isEqualTo("root");
+    assertThat(serialized.get("edges").get(0).get("label").asText()).isEqualTo("ok");
+    assertThat(serialized.get("groups").get(0).get("blockIDs").get(0).asText()).isEqualTo("node_0");
   }
 }

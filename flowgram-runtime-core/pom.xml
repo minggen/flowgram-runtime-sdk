@@ -7,10 +7,12 @@
   <parent>
     <groupId>wang.minggen.flowgram</groupId>
     <artifactId>flowgram-runtime-sdk</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
   </parent>
 
   <artifactId>flowgram-runtime-core</artifactId>
+  <name>FlowGram Runtime Core</name>
+  <description>Core workflow execution engine and runtime APIs for FlowGram.</description>
 
   <properties>
     <flowgram.editor.build.skip>false</flowgram.editor.build.skip>
