@@ -3,6 +3,7 @@ package wang.minggen.flowgram.runtime.starter;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import wang.minggen.flowgram.runtime.core.RuntimeConstants;
+import wang.minggen.flowgram.runtime.core.RuntimeDefaults;
 
 @Data
 @ConfigurationProperties(prefix = "flowgram")
@@ -30,7 +31,7 @@ public class FlowgramRuntimeProperties {
   @Data
   public static class Store {
     private String type = "memory";
-    private int maxTasks = 1000;
+    private int maxTasks = RuntimeDefaults.TASK_MAX_SIZE;
   }
 
   @Data

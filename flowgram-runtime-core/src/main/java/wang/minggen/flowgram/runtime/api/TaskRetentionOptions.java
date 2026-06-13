@@ -1,9 +1,11 @@
 package wang.minggen.flowgram.runtime.api;
 
+import lombok.Getter;
 import wang.minggen.flowgram.runtime.core.RuntimeDefaults;
 
 import java.time.Duration;
 
+@Getter
 public class TaskRetentionOptions {
   private final Duration runningTimeout;
   private final Duration succeededTtl;
@@ -26,26 +28,6 @@ public class TaskRetentionOptions {
 
   public static TaskRetentionOptions defaults() {
     return builder().build();
-  }
-
-  public Duration getRunningTimeout() {
-    return runningTimeout;
-  }
-
-  public Duration getSucceededTtl() {
-    return succeededTtl;
-  }
-
-  public Duration getFailedTtl() {
-    return failedTtl;
-  }
-
-  public Duration getCancelledTtl() {
-    return cancelledTtl;
-  }
-
-  public int getMaxTasks() {
-    return maxTasks;
   }
 
   Duration ttlFor(WorkflowTask task) {

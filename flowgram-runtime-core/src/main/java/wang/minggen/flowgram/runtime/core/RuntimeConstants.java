@@ -42,6 +42,10 @@ public final class RuntimeConstants {
   public static final String JSON_CONTENT_TYPE = "application/json; charset=utf-8";
   public static final String HTTP_GET = "GET";
   public static final String HTTP_POST = "POST";
+  public static final String HTTP_PUT = "PUT";
+  public static final String HTTP_DELETE = "DELETE";
+  public static final String HTTP_PATCH = "PATCH";
+  public static final String HTTP_HEAD = "HEAD";
   public static final String HTTP_OPTIONS = "OPTIONS";
   public static final int HTTP_OK = 200;
   public static final int HTTP_NO_CONTENT = 204;

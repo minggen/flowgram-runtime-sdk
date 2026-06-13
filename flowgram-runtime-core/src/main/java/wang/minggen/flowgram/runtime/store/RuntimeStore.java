@@ -1,18 +1,26 @@
 package wang.minggen.flowgram.runtime.store;
 
 import java.time.Duration;
-import java.util.Collection;
+import java.util.List;
 
-public interface RuntimeStore<K, V> {
-  void put(K key, V value);
+public interface RuntimeStore {
+  void put(String key, Object value);
 
-  void put(K key, V value, Duration ttl);
+  void put(String key, Object value, Duration ttl);
 
-  V get(K key);
+  Object get(String key);
 
-  V remove(K key);
+  Object remove(String key);
 
-  Collection<V> values();
+  boolean setIfAbsent(String key, Object value, Duration ttl);
+
+  boolean compareAndDelete(String key, Object expectedValue);
+
+  void append(String key, Object value);
+
+  List<Object> range(String key, long start, long end);
+
+  void clearPrefix(String prefix);
 
   void clear();
 }

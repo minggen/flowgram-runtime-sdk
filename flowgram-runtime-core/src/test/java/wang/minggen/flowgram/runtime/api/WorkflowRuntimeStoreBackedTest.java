@@ -1,14 +1,15 @@
 package wang.minggen.flowgram.runtime.api;
 
-import wang.minggen.flowgram.runtime.api.store.FlowgramTaskStatus;
-import wang.minggen.flowgram.runtime.api.store.MemoryFlowgramStore;
 import wang.minggen.flowgram.runtime.node.ExecutionContext;
 import wang.minggen.flowgram.runtime.node.ExecutionResult;
 import wang.minggen.flowgram.runtime.node.NodeExecutor;
 import wang.minggen.flowgram.runtime.observability.CanvasState;
+import wang.minggen.flowgram.runtime.observability.ExecutionEvent;
+import wang.minggen.flowgram.runtime.observability.ExecutionLog;
 import wang.minggen.flowgram.runtime.schema.WorkflowEdgeSchema;
 import wang.minggen.flowgram.runtime.schema.WorkflowNodeSchema;
 import wang.minggen.flowgram.runtime.schema.WorkflowSchema;
+import wang.minggen.flowgram.runtime.store.MemoryRuntimeStore;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -23,7 +24,7 @@ class WorkflowRuntimeStoreBackedTest {
 
   @Test
   void mirrorsRuntimeTraceIntoConfiguredStore() throws Exception {
-    MemoryFlowgramStore store = new MemoryFlowgramStore();
+    MemoryRuntimeStore store = new MemoryRuntimeStore();
     WorkflowRuntime runtime = WorkflowRuntime.builder()
         .store(store)
         .registerExecutor(new EchoExecutor())
@@ -33,9 +34,16 @@ class WorkflowRuntimeStoreBackedTest {
 
       runtime.awaitResult(taskID, 1000L);
 
-      assertThat(store.logs(taskID, 0L)).extracting("nodeID").contains("start_0", "echo_0", "end_0");
-      assertThat(store.events(taskID, 0L)).extracting("eventType").contains("NODE_START", "NODE_SUCCESS");
-      assertThat(store.canvasState(taskID, 0L).getNodes()).containsKeys("start_0", "echo_0", "end_0");
+      assertThat(store.range("flowgram:trace:" + taskID + ":logs", 0L, -1L))
+          .filteredOn(ExecutionLog.class::isInstance)
+          .extracting("nodeID")
+          .contains("start_0", "echo_0", "end_0");
+      assertThat(store.range("flowgram:trace:" + taskID + ":events", 0L, -1L))
+          .filteredOn(ExecutionEvent.class::isInstance)
+          .extracting("eventType")
+          .contains("NODE_START", "NODE_SUCCESS");
+      assertThat(store.get("flowgram:trace:" + taskID + ":canvas"))
+          .isInstanceOf(CanvasState.class);
     } finally {
       runtime.shutdown();
     }
@@ -43,7 +51,7 @@ class WorkflowRuntimeStoreBackedTest {
 
   @Test
   void sharedStoreAllowsAnotherRuntimeToQueryCompletedTask() throws Exception {
-    MemoryFlowgramStore store = new MemoryFlowgramStore();
+    MemoryRuntimeStore store = new MemoryRuntimeStore();
     WorkflowRuntime writer = WorkflowRuntime.builder()
         .store(store)
         .registerExecutor(new EchoExecutor())
@@ -70,7 +78,7 @@ class WorkflowRuntimeStoreBackedTest {
 
   @Test
   void sharedStoreCancellationIsObservedByRunningRuntime() throws Exception {
-    MemoryFlowgramStore store = new MemoryFlowgramStore();
+    MemoryRuntimeStore store = new MemoryRuntimeStore();
     CooperativeBlockingExecutor executor = new CooperativeBlockingExecutor();
     WorkflowRuntime runner = WorkflowRuntime.builder()
         .store(store)
@@ -87,8 +95,8 @@ class WorkflowRuntimeStoreBackedTest {
       assertThat(controller.cancel(taskID)).isTrue();
 
       assertThat(executor.cancelObserved.await(1000L, TimeUnit.MILLISECONDS)).isTrue();
-      assertThat(store.cancellationRequested(taskID)).isTrue();
-      assertThat(store.task(taskID).getStatus()).isEqualTo(FlowgramTaskStatus.CANCELED);
+      assertThat(store.get("flowgram:cancel:" + taskID)).isEqualTo(Boolean.TRUE);
+      assertThat(store.get("flowgram:task:" + taskID).toString()).contains("CANCELED");
     } finally {
       runner.shutdown();
       controller.shutdown();

@@ -1,7 +1,9 @@
 package wang.minggen.flowgram.runtime.observability;
 
+import lombok.Getter;
 import wang.minggen.flowgram.runtime.core.RuntimeDefaults;
 
+@Getter
 public class ObservabilityOptions {
   private final int maxLogsPerTask;
   private final int maxEventsPerTask;
@@ -22,22 +24,6 @@ public class ObservabilityOptions {
 
   public static ObservabilityOptions defaults() {
     return builder().build();
-  }
-
-  public int getMaxLogsPerTask() {
-    return maxLogsPerTask;
-  }
-
-  public int getMaxEventsPerTask() {
-    return maxEventsPerTask;
-  }
-
-  public int getMaxSnapshotsPerNode() {
-    return maxSnapshotsPerNode;
-  }
-
-  public int getMaxPayloadBytes() {
-    return maxPayloadBytes;
   }
 
   public static class Builder {

@@ -1,9 +1,12 @@
 package wang.minggen.flowgram.runtime.expression;
 
+import lombok.Getter;
+
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+@Getter
 public class ScriptExecutionOptions {
   private static final long DEFAULT_TIMEOUT_MS = 5000L;
 
@@ -23,14 +26,6 @@ public class ScriptExecutionOptions {
 
   public static Builder builder() {
     return new Builder();
-  }
-
-  public long getTimeoutMs() {
-    return timeoutMs;
-  }
-
-  public List<String> getForbiddenTokens() {
-    return forbiddenTokens;
   }
 
   public static class Builder {

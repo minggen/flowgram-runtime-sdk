@@ -1,5 +1,8 @@
 package wang.minggen.flowgram.runtime.api;
 
+import lombok.Getter;
+
+@Getter
 public final class WorkflowExecutionOptions {
   private final long defaultNodeTimeoutMs;
 
@@ -13,10 +16,6 @@ public final class WorkflowExecutionOptions {
 
   public static Builder builder() {
     return new Builder();
-  }
-
-  public long getDefaultNodeTimeoutMs() {
-    return defaultNodeTimeoutMs;
   }
 
   public static final class Builder {

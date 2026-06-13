@@ -8,14 +8,15 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import wang.minggen.flowgram.runtime.api.WorkflowExecutionOptions;
 import wang.minggen.flowgram.runtime.api.WorkflowRuntime;
-import wang.minggen.flowgram.runtime.api.store.FlowgramStore;
-import wang.minggen.flowgram.runtime.api.store.MemoryFlowgramStore;
 import wang.minggen.flowgram.runtime.bridge.CanvasRepository;
 import wang.minggen.flowgram.runtime.bridge.ComponentDefinition;
+import wang.minggen.flowgram.runtime.bridge.ComponentExtension;
 import wang.minggen.flowgram.runtime.bridge.ComponentRegistry;
 import wang.minggen.flowgram.runtime.bridge.FlowRuntimeBridge;
 import wang.minggen.flowgram.runtime.bridge.InMemoryCanvasRepository;
 import wang.minggen.flowgram.runtime.node.NodeExecutor;
+import wang.minggen.flowgram.runtime.store.MemoryRuntimeStore;
+import wang.minggen.flowgram.runtime.store.RuntimeStore;
 
 import java.util.List;
 
@@ -26,8 +27,8 @@ public class FlowgramRuntimeAutoConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  public FlowgramStore flowgramStore() {
-    return new MemoryFlowgramStore();
+  public RuntimeStore runtimeStore() {
+    return new MemoryRuntimeStore();
   }
 
   @Bean
@@ -38,20 +39,28 @@ public class FlowgramRuntimeAutoConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  public ComponentRegistry componentRegistry(ObjectProvider<List<ComponentDefinition>> componentsProvider) {
+  public ComponentRegistry componentRegistry(ObjectProvider<List<ComponentDefinition>> componentsProvider,
+                                             ObjectProvider<List<ComponentExtension>> extensionsProvider) {
     ComponentRegistry registry = new ComponentRegistry();
     List<ComponentDefinition> components = componentsProvider.getIfAvailable();
     if (components != null) {
       registry.registerAll(components);
+    }
+    List<ComponentExtension> extensions = extensionsProvider.getIfAvailable();
+    if (extensions != null) {
+      for (ComponentExtension extension : extensions) {
+        registry.register(extension.definition());
+      }
     }
     return registry;
   }
 
   @Bean(destroyMethod = "shutdown")
   @ConditionalOnMissingBean
-  public WorkflowRuntime workflowRuntime(FlowgramStore store,
+  public WorkflowRuntime workflowRuntime(RuntimeStore store,
                                          FlowgramRuntimeProperties properties,
-                                         ObjectProvider<List<NodeExecutor>> executorsProvider) {
+                                         ObjectProvider<List<NodeExecutor>> executorsProvider,
+                                         ObjectProvider<List<ComponentExtension>> extensionsProvider) {
     FlowgramRuntimeProperties.Runtime runtime = properties.getRuntime();
     WorkflowRuntime.Builder builder = WorkflowRuntime.builder()
         .store(store)
@@ -68,6 +77,12 @@ public class FlowgramRuntimeAutoConfiguration {
     List<NodeExecutor> executors = executorsProvider.getIfAvailable();
     if (executors != null) {
       builder.registerExecutors(executors);
+    }
+    List<ComponentExtension> extensions = extensionsProvider.getIfAvailable();
+    if (extensions != null) {
+      for (ComponentExtension extension : extensions) {
+        builder.registerExecutor(extension.executor());
+      }
     }
     return builder.build();
   }

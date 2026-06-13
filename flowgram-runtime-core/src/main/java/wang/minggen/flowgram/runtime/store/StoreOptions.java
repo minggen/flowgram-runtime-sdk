@@ -1,9 +1,11 @@
 package wang.minggen.flowgram.runtime.store;
 
+import lombok.Getter;
 import wang.minggen.flowgram.runtime.core.RuntimeDefaults;
 
 import java.time.Duration;
 
+@Getter
 public class StoreOptions {
   private final Duration defaultTtl;
   private final int maxSize;
@@ -21,18 +23,6 @@ public class StoreOptions {
 
   public static StoreOptions defaults() {
     return builder().defaultTtl(RuntimeDefaults.STORE_DEFAULT_TTL).maxSize(RuntimeDefaults.STORE_MAX_SIZE).build();
-  }
-
-  public Duration getDefaultTtl() {
-    return defaultTtl;
-  }
-
-  public int getMaxSize() {
-    return maxSize;
-  }
-
-  public boolean isRefreshTtlOnAccess() {
-    return refreshTtlOnAccess;
   }
 
   long defaultTtlMs() {

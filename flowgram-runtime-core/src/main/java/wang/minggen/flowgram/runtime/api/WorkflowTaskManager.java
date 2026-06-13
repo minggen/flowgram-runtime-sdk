@@ -1,10 +1,6 @@
 package wang.minggen.flowgram.runtime.api;
 
 import wang.minggen.flowgram.runtime.core.ReportFields;
-import wang.minggen.flowgram.runtime.api.store.FlowgramStore;
-import wang.minggen.flowgram.runtime.api.store.FlowgramTaskRecord;
-import wang.minggen.flowgram.runtime.api.store.FlowgramTaskStatus;
-import wang.minggen.flowgram.runtime.api.store.MemoryFlowgramStore;
 import wang.minggen.flowgram.runtime.observability.CanvasState;
 import wang.minggen.flowgram.runtime.observability.ExecutionEvent;
 import wang.minggen.flowgram.runtime.observability.ExecutionLog;
@@ -20,20 +16,20 @@ import java.util.concurrent.TimeUnit;
 class WorkflowTaskManager {
   private final WorkflowTaskStore tasks;
   private final TaskRetentionOptions retentionOptions;
-  private final FlowgramStore store;
+  private final WorkflowStateStore store;
 
   WorkflowTaskManager() {
-    this(TaskRetentionOptions.defaults(), new MemoryFlowgramStore());
+    this(TaskRetentionOptions.defaults(), new WorkflowStateStore(null));
   }
 
   WorkflowTaskManager(TaskRetentionOptions retentionOptions) {
-    this(retentionOptions, new MemoryFlowgramStore());
+    this(retentionOptions, new WorkflowStateStore(null));
   }
 
-  WorkflowTaskManager(TaskRetentionOptions retentionOptions, FlowgramStore store) {
+  WorkflowTaskManager(TaskRetentionOptions retentionOptions, WorkflowStateStore store) {
     this.retentionOptions = retentionOptions == null ? TaskRetentionOptions.defaults() : retentionOptions;
     this.tasks = new InMemoryWorkflowTaskStore(this.retentionOptions);
-    this.store = store == null ? new MemoryFlowgramStore() : store;
+    this.store = store == null ? new WorkflowStateStore(null) : store;
   }
 
   void put(String taskID, CompletableFuture<Map<String, Object>> processing, ExecutionTrace trace,

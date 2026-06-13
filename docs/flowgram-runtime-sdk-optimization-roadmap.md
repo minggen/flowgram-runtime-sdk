@@ -849,3 +849,22 @@ devserver 模式建议：
 
 - 继续推进远端组件动态 registry 工厂。
 - 为组件 catalog 增加服务端配置 schema 与表单渲染协议。
+
+### 2026-06-13 Runtime Store 简化
+
+已完成：
+
+- 将对外 Store 集成点简化为 `WorkflowRuntime.builder().store(new MemoryRuntimeStore()).build()`。
+- `RuntimeStore` 改为低语义缓存 SPI，只提供 `put/get/remove`、`setIfAbsent`、`compareAndDelete`、`append/range`、`clearPrefix/clear`。
+- 新增 `MemoryRuntimeStore` 作为当前唯一具体实现。
+- task、trace、canvas、cancel、lease 的业务语义下沉到 runtime 内部 `WorkflowStateStore`。
+- 移除业务型 `FlowgramStore`、`TaskStore`、`TraceStore`、`CancellationStore`、`LeaseStore`。
+- 移除当前阶段不需要的 Redis-compatible store 实现和测试。
+- Spring Boot Starter 默认暴露 `RuntimeStore` bean，宿主项目可用自定义 `RuntimeStore` bean 覆盖。
+
+已验证：
+
+- `MemoryRuntimeStoreTest` 通过。
+- `flowgram-runtime-core` 全量测试通过。
+- `flowgram-runtime-bridge,flowgram-runtime-spring-boot-starter` reactor 测试通过。
+- 全量 Maven 测试通过。

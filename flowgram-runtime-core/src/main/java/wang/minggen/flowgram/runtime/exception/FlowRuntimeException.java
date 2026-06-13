@@ -1,5 +1,8 @@
 package wang.minggen.flowgram.runtime.exception;
 
+import lombok.Getter;
+
+@Getter
 public class FlowRuntimeException extends RuntimeException {
   private final RuntimeErrorCode errorCode;
 
@@ -11,9 +14,5 @@ public class FlowRuntimeException extends RuntimeException {
   public FlowRuntimeException(RuntimeErrorCode errorCode, String message, Throwable cause) {
     super(errorCode.name() + ": " + message, cause);
     this.errorCode = errorCode;
-  }
-
-  public RuntimeErrorCode getErrorCode() {
-    return errorCode;
   }
 }

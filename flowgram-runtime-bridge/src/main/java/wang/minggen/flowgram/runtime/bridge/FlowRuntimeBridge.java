@@ -164,6 +164,23 @@ public class FlowRuntimeBridge {
       return this;
     }
 
+    public Builder registerExtension(ComponentExtension extension) {
+      if (extension != null) {
+        registerComponent(extension.definition());
+        registerExecutor(extension.executor());
+      }
+      return this;
+    }
+
+    public Builder registerExtensions(Collection<? extends ComponentExtension> extensions) {
+      if (extensions != null) {
+        for (ComponentExtension extension : extensions) {
+          registerExtension(extension);
+        }
+      }
+      return this;
+    }
+
     public FlowRuntimeBridge build() {
       return new FlowRuntimeBridge(this);
     }

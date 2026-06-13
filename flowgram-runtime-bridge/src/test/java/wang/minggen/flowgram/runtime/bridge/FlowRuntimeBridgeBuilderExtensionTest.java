@@ -35,6 +35,19 @@ class FlowRuntimeBridgeBuilderExtensionTest {
     assertThat(bridge.listComponents("biz")).extracting("type").containsExactly("uppercase");
   }
 
+  @Test
+  void builderCanRegisterComponentDefinitionAndExecutorTogether() throws Exception {
+    FlowRuntimeBridge bridge = FlowRuntimeBridge.builder()
+        .registerExtension(new UppercaseExtension())
+        .build();
+
+    bridge.saveCanvas(new BridgeCanvas("crm", "lead-flow", schema()));
+
+    BridgeRunResult result = bridge.runCanvas(new BridgeRunRequest("crm", "lead-flow", singleton("name", "ada")));
+    assertThat(result.getOutputs()).containsEntry("name", "ADA");
+    assertThat(bridge.listComponents("biz")).extracting("type").containsExactly("uppercase");
+  }
+
   private WorkflowSchema schema() {
     WorkflowNodeSchema start = node("start_0", "start");
     WorkflowNodeSchema uppercase = node("uppercase_0", "uppercase");
@@ -77,6 +90,23 @@ class FlowRuntimeBridgeBuilderExtensionTest {
       Map<String, Object> outputs = new LinkedHashMap<String, Object>();
       outputs.put("name", String.valueOf(context.getInputs().get("name")).toUpperCase());
       return new ExecutionResult(outputs);
+    }
+  }
+
+  private static class UppercaseExtension implements ComponentExtension {
+    @Override
+    public ComponentDefinition definition() {
+      return ComponentDefinition.builder()
+          .type("uppercase")
+          .category("biz")
+          .title("Uppercase")
+          .description("Business node")
+          .build();
+    }
+
+    @Override
+    public NodeExecutor executor() {
+      return new UppercaseExecutor();
     }
   }
 }

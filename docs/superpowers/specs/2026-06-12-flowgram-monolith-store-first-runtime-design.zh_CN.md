@@ -1,5 +1,7 @@
 # FlowGram 单体 Store-First Runtime 设计文档
 
+> 2026-06-13 更新：Store 方案已按集成诉求简化。对外不再暴露业务型 `FlowgramStore` / `TaskStore` / `TraceStore` / `LeaseStore`，也不在当前阶段实现 Redis/DB store。运行时现在通过 `WorkflowRuntime.builder().store(new MemoryRuntimeStore()).build()` 接收低语义 `RuntimeStore` 缓存后端；task、trace、canvas、cancel、lease 的 key 规则和类型转换下沉到 runtime 内部 `WorkflowStateStore`。
+
 ## 背景
 
 `flowgram-runtime-sdk` 目前已经形成了三块可运行的闭环能力：
@@ -656,4 +658,3 @@ Starter 测试：
 - RedisStore 的日志和事件使用 Redis Streams 还是 lists。
 - 节点 timeout 默认值放在 runtime options、component definition 还是 node data。
 - Debug server 继续留在 `core`，还是在 Spring 使用场景下移到 starter 配置之后。
-

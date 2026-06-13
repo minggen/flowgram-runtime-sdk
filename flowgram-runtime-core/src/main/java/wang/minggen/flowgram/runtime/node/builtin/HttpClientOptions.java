@@ -1,5 +1,8 @@
 package wang.minggen.flowgram.runtime.node.builtin;
 
+import lombok.Getter;
+
+@Getter
 public class HttpClientOptions {
   private static final int DEFAULT_MAX_TOTAL_CONNECTIONS = 100;
   private static final int DEFAULT_MAX_CONNECTIONS_PER_ROUTE = 20;
@@ -20,18 +23,6 @@ public class HttpClientOptions {
 
   public static Builder builder() {
     return new Builder();
-  }
-
-  public int getMaxTotal() {
-    return maxTotal;
-  }
-
-  public int getMaxPerRoute() {
-    return maxPerRoute;
-  }
-
-  public boolean isAllowPrivateNetwork() {
-    return allowPrivateNetwork;
   }
 
   public static class Builder {

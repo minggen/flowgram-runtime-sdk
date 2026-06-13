@@ -1,5 +1,8 @@
 package wang.minggen.flowgram.runtime.store;
 
+import lombok.Getter;
+
+@Getter
 public class StoreEntry<V> {
   private final V value;
   private final long createdAt;
@@ -13,26 +16,6 @@ public class StoreEntry<V> {
     this.updatedAt = now;
     this.lastAccessAt = now;
     this.expireAt = expireAt;
-  }
-
-  public V getValue() {
-    return value;
-  }
-
-  public long getCreatedAt() {
-    return createdAt;
-  }
-
-  public long getUpdatedAt() {
-    return updatedAt;
-  }
-
-  public long getLastAccessAt() {
-    return lastAccessAt;
-  }
-
-  public long getExpireAt() {
-    return expireAt;
   }
 
   void access(long now, boolean refreshTtlOnAccess, long ttlMs) {

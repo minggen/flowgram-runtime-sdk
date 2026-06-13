@@ -2,8 +2,6 @@ package wang.minggen.flowgram.runtime.api;
 
 import wang.minggen.flowgram.runtime.core.RuntimeConstants;
 import wang.minggen.flowgram.runtime.core.RuntimeDefaults;
-import wang.minggen.flowgram.runtime.api.store.FlowgramStore;
-import wang.minggen.flowgram.runtime.api.store.MemoryFlowgramStore;
 import wang.minggen.flowgram.runtime.domain.validation.ValidationResult;
 import wang.minggen.flowgram.runtime.domain.validation.WorkflowValidator;
 import wang.minggen.flowgram.runtime.exception.FlowRuntimeException;
@@ -26,6 +24,8 @@ import wang.minggen.flowgram.runtime.server.DebugServerConfig;
 import wang.minggen.flowgram.runtime.server.DebugHttpHandler;
 import wang.minggen.flowgram.runtime.server.DebugServerInfo;
 import wang.minggen.flowgram.runtime.server.RuntimeDebugHttpServer;
+import wang.minggen.flowgram.runtime.store.MemoryRuntimeStore;
+import wang.minggen.flowgram.runtime.store.RuntimeStore;
 import wang.minggen.flowgram.runtime.util.RuntimeExecutors;
 
 import java.io.Closeable;
@@ -52,7 +52,7 @@ public class WorkflowRuntime {
   private final RuntimeDebugHttpServer debugHttpServer;
   private final DebugServerInfo serverInfo;
   private final ObservabilityOptions observabilityOptions;
-  private final FlowgramStore store;
+  private final WorkflowStateStore stateStore;
   private final List<Closeable> closeables = new ArrayList<Closeable>();
 
   private WorkflowRuntime(ExecutorService executorService, Map<String, NodeExecutor> executors,
@@ -62,7 +62,7 @@ public class WorkflowRuntime {
                           ObservabilityOptions observabilityOptions,
                           WorkflowExecutionOptions executionOptions,
                           ParallelMergeStrategy parallelMergeStrategy,
-                          FlowgramStore store) {
+                          RuntimeStore store) {
     this.executorService = executorService == null
         ? RuntimeExecutors.bounded("flowgram-runtime-worker",
             RuntimeDefaults.WORKER_CORE_THREADS,
@@ -77,8 +77,8 @@ public class WorkflowRuntime {
         RuntimeDefaults.WORKER_CORE_THREADS,
         RuntimeDefaults.WORKER_MAX_THREADS,
         RuntimeDefaults.WORKER_QUEUE_CAPACITY);
-    this.store = store == null ? new MemoryFlowgramStore() : store;
-    this.taskManager = new WorkflowTaskManager(taskRetentionOptions, this.store);
+    this.stateStore = new WorkflowStateStore(store == null ? new MemoryRuntimeStore() : store);
+    this.taskManager = new WorkflowTaskManager(taskRetentionOptions, this.stateStore);
     this.observabilityOptions = observabilityOptions == null ? ObservabilityOptions.defaults() : observabilityOptions;
     int executionSteps = maxExecutionSteps <= 0
         ? RuntimeConstants.DEFAULT_MAX_EXECUTION_STEPS
@@ -115,8 +115,8 @@ public class WorkflowRuntime {
 
   public String run(final TaskRunInput input) {
     final String taskID = UUID.randomUUID().toString();
-    final ExecutionTrace trace = new ExecutionTrace(observabilityOptions, store);
-    final CancellationToken cancellationToken = new CancellationToken(store, taskID);
+    final ExecutionTrace trace = new ExecutionTrace(observabilityOptions, stateStore);
+    final CancellationToken cancellationToken = new CancellationToken(stateStore, taskID);
     trace.init(input.getSchema());
     CompletableFuture<Map<String, Object>> processing =
         CompletableFuture.supplyAsync(new java.util.function.Supplier<Map<String, Object>>() {
@@ -139,8 +139,8 @@ public class WorkflowRuntime {
 
   public String runNode(final NodeRunInput input) {
     final String taskID = UUID.randomUUID().toString();
-    final ExecutionTrace trace = new ExecutionTrace(observabilityOptions, store);
-    final CancellationToken cancellationToken = new CancellationToken(store, taskID);
+    final ExecutionTrace trace = new ExecutionTrace(observabilityOptions, stateStore);
+    final CancellationToken cancellationToken = new CancellationToken(stateStore, taskID);
     trace.init(input.getSchema());
     CompletableFuture<Map<String, Object>> processing =
         CompletableFuture.supplyAsync(new java.util.function.Supplier<Map<String, Object>>() {
@@ -248,7 +248,7 @@ public class WorkflowRuntime {
     private ObservabilityOptions observabilityOptions = ObservabilityOptions.defaults();
     private WorkflowExecutionOptions executionOptions = WorkflowExecutionOptions.defaults();
     private ParallelMergeStrategy parallelMergeStrategy = ParallelMergeStrategy.ERROR_ON_CONFLICT;
-    private FlowgramStore store = new MemoryFlowgramStore();
+    private RuntimeStore store = new MemoryRuntimeStore();
     private boolean registerDefaultExecutors = true;
     private final Map<String, NodeExecutor> executors = new ConcurrentHashMap<String, NodeExecutor>();
     private final Set<String> disabledExecutorTypes = new HashSet<String>();
@@ -283,7 +283,7 @@ public class WorkflowRuntime {
       return this;
     }
 
-    public Builder store(FlowgramStore store) {
+    public Builder store(RuntimeStore store) {
       this.store = store;
       return this;
     }

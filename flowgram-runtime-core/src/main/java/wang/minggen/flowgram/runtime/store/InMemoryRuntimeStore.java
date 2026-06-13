@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class InMemoryRuntimeStore<K, V> implements RuntimeStore<K, V> {
+public class InMemoryRuntimeStore<K, V> {
   private final ConcurrentHashMap<K, StoreEntry<V>> entries =
       new ConcurrentHashMap<K, StoreEntry<V>>();
   private final StoreOptions options;
@@ -24,12 +24,10 @@ public class InMemoryRuntimeStore<K, V> implements RuntimeStore<K, V> {
     this.evictionGuard = evictionGuard;
   }
 
-  @Override
   public void put(K key, V value) {
     put(key, value, options.getDefaultTtl());
   }
 
-  @Override
   public void put(K key, V value, Duration ttl) {
     if (key == null || value == null) {
       return;
@@ -41,7 +39,6 @@ public class InMemoryRuntimeStore<K, V> implements RuntimeStore<K, V> {
     cleanup();
   }
 
-  @Override
   public V get(K key) {
     StoreEntry<V> entry = entries.get(key);
     if (entry == null) {
@@ -56,13 +53,11 @@ public class InMemoryRuntimeStore<K, V> implements RuntimeStore<K, V> {
     return entry.getValue();
   }
 
-  @Override
   public V remove(K key) {
     StoreEntry<V> entry = entries.remove(key);
     return entry == null ? null : entry.getValue();
   }
 
-  @Override
   public Collection<V> values() {
     cleanup();
     List<V> values = new ArrayList<V>();
@@ -72,7 +67,6 @@ public class InMemoryRuntimeStore<K, V> implements RuntimeStore<K, V> {
     return values;
   }
 
-  @Override
   public void clear() {
     entries.clear();
   }

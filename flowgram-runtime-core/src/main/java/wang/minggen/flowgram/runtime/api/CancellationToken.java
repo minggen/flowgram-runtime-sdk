@@ -1,19 +1,17 @@
 package wang.minggen.flowgram.runtime.api;
 
-import wang.minggen.flowgram.runtime.api.store.CancellationStore;
-
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class CancellationToken {
   private final AtomicBoolean cancellationRequested = new AtomicBoolean();
-  private final CancellationStore store;
+  private final WorkflowStateStore store;
   private final String taskID;
 
   public CancellationToken() {
     this(null, null);
   }
 
-  public CancellationToken(CancellationStore store, String taskID) {
+  CancellationToken(WorkflowStateStore store, String taskID) {
     this.store = store;
     this.taskID = taskID;
   }

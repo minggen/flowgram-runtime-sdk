@@ -1,5 +1,6 @@
 package wang.minggen.flowgram.runtime.api;
 
+import lombok.Getter;
 import wang.minggen.flowgram.runtime.core.FlowValueFields;
 import wang.minggen.flowgram.runtime.core.RuntimeConstants;
 import wang.minggen.flowgram.runtime.domain.document.WorkflowDocument;
@@ -22,9 +23,13 @@ import wang.minggen.flowgram.runtime.util.Maps;
 
 import java.util.LinkedHashMap;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Queue;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Callable;
@@ -35,6 +40,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 class WorkflowExecutionEngine {
+  private static final String PARALLEL_RESULTS_KEY = "parallelResults";
+
   private final Map<String, NodeExecutor> executors;
   private final ExpressionService expressionService;
   private final ExecutorService branchExecutorService;
@@ -74,11 +81,24 @@ class WorkflowExecutionEngine {
                                           WorkflowState state, ExecutionTrace trace, NodeTraceContext traceContext,
                                           CancellationToken cancellationToken)
       throws Exception {
+    return executeUntil(taskID, start, inputs, state, trace, traceContext, cancellationToken,
+        Collections.<String>emptySet()).getOutputs();
+  }
+
+  private ExecutionOutcome executeUntil(String taskID, WorkflowNode start, Map<String, Object> inputs,
+                                        WorkflowState state, ExecutionTrace trace, NodeTraceContext traceContext,
+                                        CancellationToken cancellationToken, Set<String> stopBeforeNodeIDs)
+      throws Exception {
     WorkflowNode node = start;
     Map<String, Object> current = inputs == null ? Maps.emptyLinkedMap() : Maps.copy(inputs);
     int executedSteps = 0;
     while (node != null) {
       checkCancellation(cancellationToken);
+      // 并行分支遇到候选汇合节点时先停住，不直接执行该节点。
+      // 是否真正进入汇合节点，要等所有分支完成后由主流程统一判断。
+      if (stopBeforeNodeIDs.contains(node.getId())) {
+        return new ExecutionOutcome(current, true);
+      }
       executedSteps++;
       if (executedSteps > maxExecutionSteps) {
         throw new FlowRuntimeException(RuntimeErrorCode.MAX_EXECUTION_STEPS_EXCEEDED,
@@ -90,7 +110,7 @@ class WorkflowExecutionEngine {
       if (terminalNode(node)) {
         trace.nodeSuccess(taskID, node.getId(), node.getType(), current, current, null, node.getData(),
             traceContext.getLoopID(), traceContext.getLoopIteration(), traceContext.getLoopItem());
-        return current;
+        return new ExecutionOutcome(current, false);
       }
       String nextPortID = null;
       if (!startNode(node)) {
@@ -114,14 +134,26 @@ class WorkflowExecutionEngine {
           traceContext.getLoopID(), traceContext.getLoopIteration(), traceContext.getLoopItem());
       List<WorkflowNode> nextNodes = selectNextNodes(node, nextPortID);
       if (nextNodes.isEmpty()) {
-        return current;
+        return new ExecutionOutcome(current, false);
       }
       if (nextNodes.size() > 1) {
-        return executeParallelBranches(taskID, nextNodes, current, state, trace, traceContext, cancellationToken);
+        // 当前节点同时流向多个后继节点，进入并行执行。
+        // 并行分支会复制当前输入和状态，避免分支之间提前互相污染。
+        ParallelExecution parallel = executeParallelBranches(taskID, nextNodes, current, state, trace, traceContext,
+            cancellationToken);
+        current = parallel.getOutputs();
+        if (parallel.getJoinNode() == null) {
+          // 没有找到有效汇合点，或存在分支运行时选择了其他路径。
+          // 这种情况下只返回已合并的分支结果，不再强行执行静态图上的 join。
+          return new ExecutionOutcome(current, false);
+        }
+        // 所有分支都真实执行到了同一个汇合节点前，主流程从该 join 继续执行一次。
+        node = parallel.getJoinNode();
+        continue;
       }
       node = nextNodes.get(0);
     }
-    return current;
+    return new ExecutionOutcome(current, false);
   }
 
   Map<String, Object> executeNode(String taskID, NodeRunInput input, ExecutionTrace trace,
@@ -203,12 +235,7 @@ class WorkflowExecutionEngine {
     if (timeoutMs <= 0L) {
       return executor.execute(context);
     }
-    Future<ExecutionResult> future = nodeExecutorService.submit(new Callable<ExecutionResult>() {
-      @Override
-      public ExecutionResult call() throws Exception {
-        return executor.execute(context);
-      }
-    });
+    Future<ExecutionResult> future = nodeExecutorService.submit(() -> executor.execute(context));
     try {
       return future.get(timeoutMs, TimeUnit.MILLISECONDS);
     } catch (TimeoutException exception) {
@@ -245,37 +272,44 @@ class WorkflowExecutionEngine {
     return node.getNext().isEmpty() ? java.util.Collections.<WorkflowNode>emptyList() : node.getNext().subList(0, 1);
   }
 
-  private Map<String, Object> executeParallelBranches(final String taskID, List<WorkflowNode> nextNodes,
-                                                      final Map<String, Object> inputs,
-                                                      final WorkflowState state, final ExecutionTrace trace,
-                                                      final NodeTraceContext traceContext,
-                                                      final CancellationToken cancellationToken) throws Exception {
+  private ParallelExecution executeParallelBranches(final String taskID, List<WorkflowNode> nextNodes,
+                                                    final Map<String, Object> inputs,
+                                                    final WorkflowState state, final ExecutionTrace trace,
+                                                    final NodeTraceContext traceContext,
+                                                    final CancellationToken cancellationToken) throws Exception {
+    // 这里先用静态图找到“可能的”共同可达节点，作为候选 join。
+    // 后面还会检查每条分支本次运行是否真的停在这个节点前，避免条件分支绕路时误执行 join。
+    final WorkflowNode joinNode = findFirstCommonReachableNode(nextNodes);
+    final Set<String> stopBeforeNodeIDs = joinNode == null
+        ? Collections.<String>emptySet()
+        : Collections.singleton(joinNode.getId());
     List<CompletableFuture<BranchExecution>> futures =
         new ArrayList<CompletableFuture<BranchExecution>>();
     for (final WorkflowNode nextNode : nextNodes) {
-      futures.add(CompletableFuture.supplyAsync(new java.util.function.Supplier<BranchExecution>() {
-        @Override
-        public BranchExecution get() {
-          try {
-            WorkflowState branchState = state.copy();
-            Map<String, Object> outputs = executeFrom(taskID, nextNode, Maps.copy(inputs), branchState, trace,
-                traceContext, cancellationToken);
-            return new BranchExecution(outputs, branchState);
-          } catch (Exception exception) {
-            throw new CompletionException(exception);
-          }
+      futures.add(CompletableFuture.supplyAsync(() -> {
+        try {
+          // 每条并行分支都使用状态快照运行，分支完成后再按合并策略写回主状态。
+          WorkflowState branchState = state.copy();
+          ExecutionOutcome outcome = executeUntil(taskID, nextNode, Maps.copy(inputs), branchState, trace,
+              traceContext, cancellationToken, stopBeforeNodeIDs);
+          return new BranchExecution(outcome.getOutputs(), branchState, outcome.isStoppedBeforeJoin());
+        } catch (Exception exception) {
+          throw new CompletionException(exception);
         }
       }, branchExecutorService));
     }
     List<BranchExecution> branchExecutions = new ArrayList<BranchExecution>();
     for (CompletableFuture<BranchExecution> future : futures) {
       try {
+        // future.get() 会等待慢分支完成；快分支已经在候选 join 前返回，不会越过汇合点先执行。
         branchExecutions.add(future.get());
       } catch (java.util.concurrent.ExecutionException exception) {
         cancelBranchFutures(futures);
         throw unwrapBranchFailure(exception);
       }
     }
+    // 快分支会停在共享 join 前，在这里等待慢分支。
+    // 只有所有分支都实际到达 join 前，join 节点才会在主流程里执行一次。
     Map<String, Object> merged = mergeBranchOutputs(inputs, branchExecutions);
     boolean failOnStateConflict = ParallelMergeStrategy.ERROR_ON_CONFLICT.equals(parallelMergeStrategy);
     for (BranchExecution branchExecution : branchExecutions) {
@@ -285,7 +319,67 @@ class WorkflowExecutionEngine {
         throw new FlowRuntimeException(RuntimeErrorCode.PARALLEL_MERGE_CONFLICT, exception.getMessage(), exception);
       }
     }
-    return merged;
+    return new ParallelExecution(merged, allBranchesStoppedBeforeJoin(branchExecutions) ? joinNode : null);
+  }
+
+  private boolean allBranchesStoppedBeforeJoin(List<BranchExecution> branchExecutions) {
+    // 注意：静态可达不等于运行时可达。
+    // 条件节点可能选择其他 port，循环/分支也可能提前结束，所以必须看本次执行结果。
+    for (BranchExecution branchExecution : branchExecutions) {
+      if (!branchExecution.isStoppedBeforeJoin()) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private WorkflowNode findFirstCommonReachableNode(List<WorkflowNode> branchRoots) {
+    if (branchRoots == null || branchRoots.size() < 2) {
+      return null;
+    }
+    List<WorkflowNode> firstBranchOrder = reachableInBreadthFirstOrder(branchRoots.get(0));
+    List<Set<String>> reachableNodeIDs = new ArrayList<Set<String>>();
+    for (int i = 1; i < branchRoots.size(); i++) {
+      reachableNodeIDs.add(reachableNodeIDs(branchRoots.get(i)));
+    }
+    for (WorkflowNode candidate : firstBranchOrder) {
+      // 使用第一条分支的广度优先顺序作为候选顺序，找到最靠近分叉点的共同可达节点。
+      boolean common = true;
+      for (Set<String> reachable : reachableNodeIDs) {
+        if (!reachable.contains(candidate.getId())) {
+          common = false;
+          break;
+        }
+      }
+      if (common) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  private Set<String> reachableNodeIDs(WorkflowNode start) {
+    Set<String> nodeIDs = new HashSet<String>();
+    for (WorkflowNode node : reachableInBreadthFirstOrder(start)) {
+      nodeIDs.add(node.getId());
+    }
+    return nodeIDs;
+  }
+
+  private List<WorkflowNode> reachableInBreadthFirstOrder(WorkflowNode start) {
+    List<WorkflowNode> ordered = new ArrayList<WorkflowNode>();
+    Set<String> visited = new HashSet<String>();
+    Queue<WorkflowNode> queue = new java.util.ArrayDeque<WorkflowNode>();
+    queue.add(start);
+    while (!queue.isEmpty()) {
+      WorkflowNode current = queue.remove();
+      if (!visited.add(current.getId())) {
+        continue;
+      }
+      ordered.add(current);
+      queue.addAll(current.getNext());
+    }
+    return ordered;
   }
 
   private Map<String, Object> mergeBranchOutputs(Map<String, Object> inputs,
@@ -296,7 +390,7 @@ class WorkflowExecutionEngine {
       for (BranchExecution branchExecution : branchExecutions) {
         branchOutputs.add(Maps.copy(branchExecution.getOutputs()));
       }
-      merged.put("parallelResults", branchOutputs);
+      merged.put(PARALLEL_RESULTS_KEY, branchOutputs);
       return merged;
     }
     Map<String, Object> merged = new LinkedHashMap<String, Object>(inputs);
@@ -356,21 +450,40 @@ class WorkflowExecutionEngine {
     return NodeOutputResolver.applyDeclaredOutputs(nodeData, fallback);
   }
 
+  @Getter
   private static class BranchExecution {
     private final Map<String, Object> outputs;
     private final WorkflowState state;
+    // true 表示该分支本次运行确实停在候选 join 前，而不是走到了终点或其他路径。
+    private final boolean stoppedBeforeJoin;
 
-    BranchExecution(Map<String, Object> outputs, WorkflowState state) {
+    BranchExecution(Map<String, Object> outputs, WorkflowState state, boolean stoppedBeforeJoin) {
       this.outputs = outputs == null ? Maps.emptyLinkedMap() : outputs;
       this.state = state;
+      this.stoppedBeforeJoin = stoppedBeforeJoin;
     }
+  }
 
-    Map<String, Object> getOutputs() {
-      return outputs;
+  @Getter
+  private static class ExecutionOutcome {
+    private final Map<String, Object> outputs;
+    // 用来区分“正常结束”和“为了等待并行 join 主动暂停”。
+    private final boolean stoppedBeforeJoin;
+
+    ExecutionOutcome(Map<String, Object> outputs, boolean stoppedBeforeJoin) {
+      this.outputs = outputs == null ? Maps.emptyLinkedMap() : outputs;
+      this.stoppedBeforeJoin = stoppedBeforeJoin;
     }
+  }
 
-    WorkflowState getState() {
-      return state;
+  @Getter
+  private static class ParallelExecution {
+    private final Map<String, Object> outputs;
+    private final WorkflowNode joinNode;
+
+    ParallelExecution(Map<String, Object> outputs, WorkflowNode joinNode) {
+      this.outputs = outputs == null ? Maps.emptyLinkedMap() : outputs;
+      this.joinNode = joinNode;
     }
   }
 }

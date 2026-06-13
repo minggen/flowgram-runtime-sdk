@@ -34,6 +34,24 @@ import java.util.Map;
 public class ApacheRuntimeHttpClient implements RuntimeHttpClient {
   private static final String DEFAULT_USER_AGENT = "flowgram-runtime/1.0";
   private static final String DEFAULT_ACCEPT = "*/*";
+  private static final int IPV4_LENGTH_BYTES = 4;
+  private static final int IPV6_LENGTH_BYTES = 16;
+  private static final int UNSIGNED_BYTE_MASK = 0xff;
+  private static final int IPV4_10_PRIVATE = 10;
+  private static final int IPV4_172_PRIVATE = 172;
+  private static final int IPV4_172_PRIVATE_MIN_SECOND = 16;
+  private static final int IPV4_172_PRIVATE_MAX_SECOND = 31;
+  private static final int IPV4_192_PRIVATE = 192;
+  private static final int IPV4_192_PRIVATE_SECOND = 168;
+  private static final int IPV4_CARRIER_GRADE_NAT = 100;
+  private static final int IPV4_CARRIER_GRADE_NAT_MIN_SECOND = 64;
+  private static final int IPV4_CARRIER_GRADE_NAT_MAX_SECOND = 127;
+  private static final int IPV4_LINK_LOCAL = 169;
+  private static final int IPV4_LINK_LOCAL_SECOND = 254;
+  private static final int IPV4_THIS_NETWORK = 0;
+  private static final int IPV4_MULTICAST_MIN = 224;
+  private static final int IPV6_UNIQUE_LOCAL_MASK = 0xfe;
+  private static final int IPV6_UNIQUE_LOCAL_PREFIX = 0xfc;
 
   private final PoolingHttpClientConnectionManager connectionManager;
   private final CloseableHttpClient client;
@@ -110,13 +128,13 @@ public class ApacheRuntimeHttpClient implements RuntimeHttpClient {
       httpRequest = new HttpGet(request.getUri());
     } else if (RuntimeConstants.HTTP_POST.equals(method)) {
       httpRequest = new HttpPost(request.getUri());
-    } else if ("PUT".equals(method)) {
+    } else if (RuntimeConstants.HTTP_PUT.equals(method)) {
       httpRequest = new HttpPut(request.getUri());
-    } else if ("DELETE".equals(method)) {
+    } else if (RuntimeConstants.HTTP_DELETE.equals(method)) {
       httpRequest = new HttpDelete(request.getUri());
-    } else if ("PATCH".equals(method)) {
+    } else if (RuntimeConstants.HTTP_PATCH.equals(method)) {
       httpRequest = new HttpPatch(request.getUri());
-    } else if ("HEAD".equals(method)) {
+    } else if (RuntimeConstants.HTTP_HEAD.equals(method)) {
       httpRequest = new HttpHead(request.getUri());
     } else {
       throw new IllegalArgumentException("HTTP 节点暂不支持请求方法: " + method);
@@ -174,27 +192,31 @@ public class ApacheRuntimeHttpClient implements RuntimeHttpClient {
 
   private boolean privateIpv4Range(InetAddress address) {
     byte[] bytes = address.getAddress();
-    if (bytes.length != 4) {
+    if (bytes.length != IPV4_LENGTH_BYTES) {
       return false;
     }
-    int first = bytes[0] & 0xff;
-    int second = bytes[1] & 0xff;
-    return first == 10
-        || (first == 172 && second >= 16 && second <= 31)
-        || (first == 192 && second == 168)
-        || (first == 100 && second >= 64 && second <= 127)
-        || (first == 169 && second == 254)
-        || first == 0
-        || first >= 224;
+    int first = bytes[0] & UNSIGNED_BYTE_MASK;
+    int second = bytes[1] & UNSIGNED_BYTE_MASK;
+    return first == IPV4_10_PRIVATE
+        || (first == IPV4_172_PRIVATE
+            && second >= IPV4_172_PRIVATE_MIN_SECOND
+            && second <= IPV4_172_PRIVATE_MAX_SECOND)
+        || (first == IPV4_192_PRIVATE && second == IPV4_192_PRIVATE_SECOND)
+        || (first == IPV4_CARRIER_GRADE_NAT
+            && second >= IPV4_CARRIER_GRADE_NAT_MIN_SECOND
+            && second <= IPV4_CARRIER_GRADE_NAT_MAX_SECOND)
+        || (first == IPV4_LINK_LOCAL && second == IPV4_LINK_LOCAL_SECOND)
+        || first == IPV4_THIS_NETWORK
+        || first >= IPV4_MULTICAST_MIN;
   }
 
   private boolean uniqueLocalIpv6Range(InetAddress address) {
     byte[] bytes = address.getAddress();
-    if (bytes.length != 16) {
+    if (bytes.length != IPV6_LENGTH_BYTES) {
       return false;
     }
-    int first = bytes[0] & 0xff;
-    return (first & 0xfe) == 0xfc;
+    int first = bytes[0] & UNSIGNED_BYTE_MASK;
+    return (first & IPV6_UNIQUE_LOCAL_MASK) == IPV6_UNIQUE_LOCAL_PREFIX;
   }
 
   private HttpEntityEnclosingRequestBase entityRequest(final String method, URI uri) {

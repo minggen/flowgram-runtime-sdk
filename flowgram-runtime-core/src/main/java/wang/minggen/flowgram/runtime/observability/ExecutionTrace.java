@@ -1,6 +1,6 @@
 package wang.minggen.flowgram.runtime.observability;
 
-import wang.minggen.flowgram.runtime.api.store.TraceStore;
+import wang.minggen.flowgram.runtime.api.WorkflowStateStore;
 import wang.minggen.flowgram.runtime.schema.WorkflowNodeSchema;
 import wang.minggen.flowgram.runtime.schema.WorkflowSchema;
 import wang.minggen.flowgram.runtime.util.Exceptions;
@@ -28,7 +28,7 @@ public class ExecutionTrace {
   private final ExecutionReportBuilder reportBuilder = new ExecutionReportBuilder();
   private final ObservabilityOptions options;
   private final PayloadLimiter payloadLimiter;
-  private final TraceStore traceStore;
+  private final WorkflowStateStore traceStore;
   private long workflowStartTime;
 
   public ExecutionTrace() {
@@ -39,7 +39,7 @@ public class ExecutionTrace {
     this(options, null);
   }
 
-  public ExecutionTrace(ObservabilityOptions options, TraceStore traceStore) {
+  public ExecutionTrace(ObservabilityOptions options, WorkflowStateStore traceStore) {
     this.options = options == null ? ObservabilityOptions.defaults() : options;
     this.payloadLimiter = new PayloadLimiter(this.options);
     this.traceStore = traceStore;
