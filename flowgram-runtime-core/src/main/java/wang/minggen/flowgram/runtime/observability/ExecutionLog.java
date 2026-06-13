@@ -5,6 +5,9 @@ import lombok.NoArgsConstructor;
 
 import java.util.Map;
 
+/**
+ * 运行时可观测性模型的核心类型。
+ */
 @Data
 @NoArgsConstructor
 public class ExecutionLog {

@@ -3,6 +3,9 @@ package wang.minggen.flowgram.runtime.store;
 import java.time.Duration;
 import java.util.List;
 
+/**
+ * 运行时存储层的扩展契约。
+ */
 public interface RuntimeStore {
   void put(String key, Object value);
 

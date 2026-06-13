@@ -8,6 +8,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * FlowGram 画布 Schema 的核心类型。
+ */
 @Data
 public class JsonSchema {
   private String type;
@@ -23,6 +26,9 @@ public class JsonSchema {
   private Map<String, Object> extra;
   private final Map<String, Object> unknown = new LinkedHashMap<String, Object>();
 
+  /**
+   * 兼容 JSON Schema 的保留字字段，并把未显式建模的字段保存在 unknown 中。
+   */
   @JsonAnySetter
   public void setUnknown(String key, Object value) {
     if ("default".equals(key)) {
@@ -36,6 +42,9 @@ public class JsonSchema {
     }
   }
 
+  /**
+   * 序列化时回写未知字段，避免桥接层丢失前端 Schema 扩展信息。
+   */
   @JsonAnyGetter
   public Map<String, Object> getUnknown() {
     return unknown;

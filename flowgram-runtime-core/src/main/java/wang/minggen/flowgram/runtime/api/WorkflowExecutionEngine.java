@@ -39,6 +39,9 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+/**
+ * 工作流运行时 API 的核心类型。
+ */
 class WorkflowExecutionEngine {
   private static final String PARALLEL_RESULTS_KEY = "parallelResults";
 

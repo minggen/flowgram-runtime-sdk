@@ -3,6 +3,9 @@ package wang.minggen.flowgram.runtime.node.builtin;
 import java.net.URI;
 import java.util.Map;
 
+/**
+ * 内置节点执行器的核心类型。
+ */
 class HttpRequestData {
   private final String method;
   private final URI uri;

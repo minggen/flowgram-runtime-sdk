@@ -3,6 +3,9 @@ package wang.minggen.flowgram.runtime.util;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 
+/**
+ * 运行时通用工具的核心类型。
+ */
 public final class Exceptions {
 
   private Exceptions() {

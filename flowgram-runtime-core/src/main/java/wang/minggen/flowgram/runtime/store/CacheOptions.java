@@ -5,13 +5,16 @@ import wang.minggen.flowgram.runtime.core.RuntimeDefaults;
 
 import java.time.Duration;
 
+/**
+ * 本机 TTL 缓存的容量和过期策略配置。
+ */
 @Getter
-public class StoreOptions {
+public class CacheOptions {
   private final Duration defaultTtl;
   private final int maxSize;
   private final boolean refreshTtlOnAccess;
 
-  private StoreOptions(Duration defaultTtl, int maxSize, boolean refreshTtlOnAccess) {
+  private CacheOptions(Duration defaultTtl, int maxSize, boolean refreshTtlOnAccess) {
     this.defaultTtl = defaultTtl;
     this.maxSize = maxSize;
     this.refreshTtlOnAccess = refreshTtlOnAccess;
@@ -21,7 +24,7 @@ public class StoreOptions {
     return new Builder();
   }
 
-  public static StoreOptions defaults() {
+  public static CacheOptions defaults() {
     return builder().defaultTtl(RuntimeDefaults.STORE_DEFAULT_TTL).maxSize(RuntimeDefaults.STORE_MAX_SIZE).build();
   }
 
@@ -53,8 +56,8 @@ public class StoreOptions {
       return this;
     }
 
-    public StoreOptions build() {
-      return new StoreOptions(defaultTtl, Math.max(0, maxSize), refreshTtlOnAccess);
+    public CacheOptions build() {
+      return new CacheOptions(defaultTtl, Math.max(0, maxSize), refreshTtlOnAccess);
     }
   }
 }

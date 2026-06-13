@@ -1,5 +1,8 @@
 package wang.minggen.flowgram.runtime.core;
 
+/**
+ * 运行时常量和字段定义对外序列化字段名集合。
+ */
 public final class FlowValueFields {
   public static final String TYPE = "type";
   public static final String CONTENT = "content";

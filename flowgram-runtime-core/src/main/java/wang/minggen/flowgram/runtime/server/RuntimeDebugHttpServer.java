@@ -21,6 +21,9 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * 调试 HTTP 服务的核心类型。
+ */
 public class RuntimeDebugHttpServer {
   private final WorkflowRuntime runtime;
   private final HttpServer server;

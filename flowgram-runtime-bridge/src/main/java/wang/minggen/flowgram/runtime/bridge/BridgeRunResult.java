@@ -6,6 +6,9 @@ import lombok.NoArgsConstructor;
 
 import java.util.Map;
 
+/**
+ * 前后端桥接层的响应结果对象。
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

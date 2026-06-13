@@ -6,6 +6,9 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+/**
+ * 表达式执行上下文的配置项。
+ */
 @Getter
 public class ScriptExecutionOptions {
   private static final long DEFAULT_TIMEOUT_MS = 5000L;

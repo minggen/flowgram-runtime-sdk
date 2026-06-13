@@ -5,6 +5,9 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * 验证 FlowGram Runtime 对应能力的测试用例。
+ */
 class WorkflowSchemaDeserializeTest {
 
   private final ObjectMapper objectMapper = new ObjectMapper();

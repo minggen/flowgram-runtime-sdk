@@ -5,6 +5,9 @@ import wang.minggen.flowgram.runtime.core.RuntimeDefaults;
 
 import java.time.Duration;
 
+/**
+ * 工作流运行时 API 的配置项。
+ */
 @Getter
 public class TaskRetentionOptions {
   private final Duration runningTimeout;

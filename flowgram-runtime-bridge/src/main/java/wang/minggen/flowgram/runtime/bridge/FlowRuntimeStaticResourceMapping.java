@@ -3,6 +3,9 @@ package wang.minggen.flowgram.runtime.bridge;
 import lombok.Getter;
 import wang.minggen.flowgram.runtime.core.RuntimeConstants;
 
+/**
+ * 前后端桥接层的核心类型。
+ */
 @Getter
 public class FlowRuntimeStaticResourceMapping {
   private final String pathPattern;

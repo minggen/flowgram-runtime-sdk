@@ -1,5 +1,8 @@
 package wang.minggen.flowgram.runtime.util;
 
+/**
+ * 运行时通用工具的核心类型。
+ */
 public final class Strings {
 
   private Strings() {

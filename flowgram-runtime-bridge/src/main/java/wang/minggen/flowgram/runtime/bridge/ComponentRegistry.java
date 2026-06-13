@@ -6,6 +6,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 前后端桥接层的核心类型。
+ */
 public class ComponentRegistry {
   private final Map<String, ComponentDefinition> components =
       new LinkedHashMap<String, ComponentDefinition>();

@@ -10,6 +10,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 工作流文档索引模型的核心类型。
+ */
 public class WorkflowDocument {
   private final Map<String, WorkflowNode> nodes;
 

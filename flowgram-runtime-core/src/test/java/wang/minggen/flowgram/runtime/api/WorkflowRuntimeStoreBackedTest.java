@@ -20,6 +20,9 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * 验证 FlowGram Runtime 对应能力的测试用例。
+ */
 class WorkflowRuntimeStoreBackedTest {
 
   @Test

@@ -2,6 +2,9 @@ package wang.minggen.flowgram.runtime.api;
 
 import lombok.Getter;
 
+/**
+ * 工作流运行时 API 的配置项。
+ */
 @Getter
 public final class WorkflowExecutionOptions {
   private final long defaultNodeTimeoutMs;

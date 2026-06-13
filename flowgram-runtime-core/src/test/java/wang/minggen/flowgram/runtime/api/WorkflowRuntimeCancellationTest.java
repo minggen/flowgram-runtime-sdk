@@ -18,6 +18,9 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+/**
+ * 验证 FlowGram Runtime 对应能力的测试用例。
+ */
 class WorkflowRuntimeCancellationTest {
 
   @Test

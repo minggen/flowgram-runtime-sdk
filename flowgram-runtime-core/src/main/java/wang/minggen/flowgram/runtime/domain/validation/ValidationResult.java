@@ -6,6 +6,9 @@ import lombok.Data;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * 工作流校验模型的响应结果对象。
+ */
 @Data
 @AllArgsConstructor
 public class ValidationResult {

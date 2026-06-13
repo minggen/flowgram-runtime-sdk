@@ -7,6 +7,9 @@ import lombok.Value;
 import java.util.Collections;
 import java.util.Map;
 
+/**
+ * 节点执行契约的响应结果对象。
+ */
 @Value
 @Builder
 @AllArgsConstructor

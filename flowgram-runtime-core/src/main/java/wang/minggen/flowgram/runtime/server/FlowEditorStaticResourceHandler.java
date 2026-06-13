@@ -11,6 +11,9 @@ import java.io.OutputStream;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * FlowGram Runtime 的核心类型。
+ */
 final class FlowEditorStaticResourceHandler {
   private final DebugServerConfig config;
   private final ApiResponseWriter writer;

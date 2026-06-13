@@ -5,6 +5,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import wang.minggen.flowgram.runtime.core.RuntimeConstants;
 import wang.minggen.flowgram.runtime.core.RuntimeDefaults;
 
+/**
+ * Spring Boot Starter 自动配置的配置项。
+ */
 @Data
 @ConfigurationProperties(prefix = "flowgram")
 public class FlowgramRuntimeProperties {

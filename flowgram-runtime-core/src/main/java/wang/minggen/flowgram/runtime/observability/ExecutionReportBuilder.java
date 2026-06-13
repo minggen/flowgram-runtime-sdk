@@ -10,6 +10,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * FlowGram Runtime 的核心类型。
+ */
 final class ExecutionReportBuilder {
 
   Map<String, Object> build(String taskID, Map<String, Object> workflowInputs,

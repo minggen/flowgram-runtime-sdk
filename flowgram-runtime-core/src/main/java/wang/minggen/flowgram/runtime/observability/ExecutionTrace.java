@@ -16,6 +16,9 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+/**
+ * 运行时可观测性模型的核心类型。
+ */
 public class ExecutionTrace {
   private static final Logger LOGGER = Logger.getLogger(ExecutionTrace.class.getName());
 
@@ -28,7 +31,7 @@ public class ExecutionTrace {
   private final ExecutionReportBuilder reportBuilder = new ExecutionReportBuilder();
   private final ObservabilityOptions options;
   private final PayloadLimiter payloadLimiter;
-  private final WorkflowStateStore traceStore;
+  private final WorkflowStateStore stateStore;
   private long workflowStartTime;
 
   public ExecutionTrace() {
@@ -39,10 +42,10 @@ public class ExecutionTrace {
     this(options, null);
   }
 
-  public ExecutionTrace(ObservabilityOptions options, WorkflowStateStore traceStore) {
+  public ExecutionTrace(ObservabilityOptions options, WorkflowStateStore stateStore) {
     this.options = options == null ? ObservabilityOptions.defaults() : options;
     this.payloadLimiter = new PayloadLimiter(this.options);
-    this.traceStore = traceStore;
+    this.stateStore = stateStore;
   }
 
   public synchronized void init(WorkflowSchema schema) {
@@ -273,17 +276,17 @@ public class ExecutionTrace {
     logs.add(log);
     ExecutionEvent event = new ExecutionEvent(currentSequence, timestamp, taskID, nodeID, nodeType, eventType);
     events.add(event);
-    if (traceStore != null) {
-      traceStore.appendLog(taskID, log);
-      traceStore.appendEvent(taskID, event);
+    if (stateStore != null) {
+      stateStore.appendLog(taskID, log);
+      stateStore.appendEvent(taskID, event);
     }
     trim(logs, options.getMaxLogsPerTask());
     trim(events, options.getMaxEventsPerTask());
   }
 
   private void flushCanvasState(String taskID) {
-    if (traceStore != null) {
-      traceStore.updateCanvasState(canvasState(taskID, -1L));
+    if (stateStore != null) {
+      stateStore.updateCanvasState(canvasState(taskID, -1L));
     }
   }
 

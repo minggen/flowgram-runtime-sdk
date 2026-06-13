@@ -3,6 +3,9 @@ package wang.minggen.flowgram.runtime.util;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/**
+ * 运行时通用工具的核心类型。
+ */
 public final class Maps {
 
   private Maps() {

@@ -5,6 +5,9 @@ import wang.minggen.flowgram.runtime.util.Maps;
 
 import java.util.Map;
 
+/**
+ * FlowGram Runtime 的核心类型。
+ */
 final class PayloadLimiter {
   private final ObservabilityOptions options;
 

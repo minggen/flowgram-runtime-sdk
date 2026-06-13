@@ -7,6 +7,9 @@ import wang.minggen.flowgram.runtime.schema.WorkflowNodeSchema;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 节点执行契约的扩展契约。
+ */
 public interface SubWorkflowExecutor {
 
   Map<String, Object> execute(List<WorkflowNodeSchema> nodes, List<WorkflowEdgeSchema> edges,

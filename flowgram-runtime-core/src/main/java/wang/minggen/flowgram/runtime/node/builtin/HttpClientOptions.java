@@ -2,6 +2,9 @@ package wang.minggen.flowgram.runtime.node.builtin;
 
 import lombok.Getter;
 
+/**
+ * 内置节点执行器的配置项。
+ */
 @Getter
 public class HttpClientOptions {
   private static final int DEFAULT_MAX_TOTAL_CONNECTIONS = 100;

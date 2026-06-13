@@ -2,6 +2,9 @@ package wang.minggen.flowgram.runtime.node;
 
 import lombok.Value;
 
+/**
+ * 节点执行契约的核心类型。
+ */
 @Value
 public class NodeTraceContext {
   String loopID;

@@ -2,6 +2,9 @@ package wang.minggen.flowgram.runtime.exception;
 
 import lombok.Getter;
 
+/**
+ * 运行时异常模型的核心类型。
+ */
 @Getter
 public class FlowRuntimeException extends RuntimeException {
   private final RuntimeErrorCode errorCode;

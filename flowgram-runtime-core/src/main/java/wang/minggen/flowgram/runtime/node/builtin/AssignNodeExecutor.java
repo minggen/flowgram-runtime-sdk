@@ -10,6 +10,9 @@ import wang.minggen.flowgram.runtime.node.NodeExecutor;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/**
+ * 内置节点执行器的节点执行实现。
+ */
 public class AssignNodeExecutor implements NodeExecutor {
   private final ExpressionService expressionService;
 

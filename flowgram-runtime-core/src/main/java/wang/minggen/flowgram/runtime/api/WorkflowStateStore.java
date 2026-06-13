@@ -13,6 +13,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 工作流运行时 API 的数据访问组件。
+ */
 public class WorkflowStateStore {
   static final String PREFIX = "flowgram:";
 

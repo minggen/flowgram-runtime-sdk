@@ -5,6 +5,9 @@ import wang.minggen.flowgram.runtime.exception.FlowRuntimeException;
 
 import java.util.List;
 
+/**
+ * 前后端桥接层的核心类型。
+ */
 public class FlowRuntimeBridgeAdapter {
   private final FlowRuntimeBridge bridge;
 

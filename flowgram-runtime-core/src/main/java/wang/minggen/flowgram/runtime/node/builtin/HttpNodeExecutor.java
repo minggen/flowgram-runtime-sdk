@@ -9,6 +9,9 @@ import wang.minggen.flowgram.runtime.util.Maps;
 
 import java.util.Map;
 
+/**
+ * 内置节点执行器的节点执行实现。
+ */
 public class HttpNodeExecutor implements NodeExecutor, java.io.Closeable {
   private final HttpNodeConfigParser configParser = new HttpNodeConfigParser();
   private final HttpRequestFactory requestFactory = new HttpRequestFactory();

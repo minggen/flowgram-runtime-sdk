@@ -9,6 +9,9 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+/**
+ * 运行时通用工具的核心类型。
+ */
 public final class RuntimeExecutors {
 
   private RuntimeExecutors() {

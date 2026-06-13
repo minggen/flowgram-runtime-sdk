@@ -9,6 +9,9 @@ import java.io.OutputStream;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/**
+ * FlowGram Runtime 的核心类型。
+ */
 final class ApiResponseWriter {
 
   void write(HttpExchange exchange, Object value) throws IOException {

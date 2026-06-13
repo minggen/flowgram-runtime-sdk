@@ -3,6 +3,9 @@ package wang.minggen.flowgram.runtime.bridge;
 import lombok.Data;
 import wang.minggen.flowgram.runtime.core.RuntimeConstants;
 
+/**
+ * 前后端桥接层的配置项。
+ */
 @Data
 public class FlowRuntimeProperties {
   private long runTimeoutMs = RuntimeConstants.DEFAULT_AWAIT_TIMEOUT_MS;

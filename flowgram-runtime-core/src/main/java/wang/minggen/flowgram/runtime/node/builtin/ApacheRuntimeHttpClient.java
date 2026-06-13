@@ -31,6 +31,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 内置节点执行器的核心类型。
+ */
 public class ApacheRuntimeHttpClient implements RuntimeHttpClient {
   private static final String DEFAULT_USER_AGENT = "flowgram-runtime/1.0";
   private static final String DEFAULT_ACCEPT = "*/*";

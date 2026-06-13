@@ -14,6 +14,9 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * 前后端桥接层的核心类型。
+ */
 public class FlowRuntimeBridge {
   private final WorkflowRuntime runtime;
   private final CanvasRepository canvasRepository;

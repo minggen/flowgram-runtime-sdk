@@ -9,18 +9,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class InMemoryRuntimeStore<K, V> {
-  private final ConcurrentHashMap<K, StoreEntry<V>> entries =
-      new ConcurrentHashMap<K, StoreEntry<V>>();
-  private final StoreOptions options;
-  private final StoreEvictionGuard<V> evictionGuard;
+/**
+ * 带 TTL 和容量上限的本机内存缓存工具，不作为 RuntimeStore 扩展点。
+ */
+public class TtlMemoryCache<K, V> {
+  private final ConcurrentHashMap<K, CacheEntry<V>> entries =
+      new ConcurrentHashMap<K, CacheEntry<V>>();
+  private final CacheOptions options;
+  private final CacheEvictionGuard<V> evictionGuard;
 
-  public InMemoryRuntimeStore(StoreOptions options) {
+  public TtlMemoryCache(CacheOptions options) {
     this(options, null);
   }
 
-  public InMemoryRuntimeStore(StoreOptions options, StoreEvictionGuard<V> evictionGuard) {
-    this.options = options == null ? StoreOptions.defaults() : options;
+  public TtlMemoryCache(CacheOptions options, CacheEvictionGuard<V> evictionGuard) {
+    this.options = options == null ? CacheOptions.defaults() : options;
     this.evictionGuard = evictionGuard;
   }
 
@@ -33,14 +36,14 @@ public class InMemoryRuntimeStore<K, V> {
       return;
     }
     long now = System.currentTimeMillis();
-    long ttlMs = StoreOptions.toMillis(ttl);
+    long ttlMs = CacheOptions.toMillis(ttl);
     long expireAt = ttlMs <= 0L ? 0L : now + ttlMs;
-    entries.put(key, new StoreEntry<V>(value, now, expireAt));
+    entries.put(key, new CacheEntry<V>(value, now, expireAt));
     cleanup();
   }
 
   public V get(K key) {
-    StoreEntry<V> entry = entries.get(key);
+    CacheEntry<V> entry = entries.get(key);
     if (entry == null) {
       return null;
     }
@@ -54,14 +57,14 @@ public class InMemoryRuntimeStore<K, V> {
   }
 
   public V remove(K key) {
-    StoreEntry<V> entry = entries.remove(key);
+    CacheEntry<V> entry = entries.remove(key);
     return entry == null ? null : entry.getValue();
   }
 
   public Collection<V> values() {
     cleanup();
     List<V> values = new ArrayList<V>();
-    for (StoreEntry<V> entry : entries.values()) {
+    for (CacheEntry<V> entry : entries.values()) {
       values.add(entry.getValue());
     }
     return values;
@@ -78,8 +81,8 @@ public class InMemoryRuntimeStore<K, V> {
 
   public void cleanup() {
     long now = System.currentTimeMillis();
-    for (Map.Entry<K, StoreEntry<V>> entry : entries.entrySet()) {
-      StoreEntry<V> value = entry.getValue();
+    for (Map.Entry<K, CacheEntry<V>> entry : entries.entrySet()) {
+      CacheEntry<V> value = entry.getValue();
       if (value.expired(now) && evictable(value.getValue())) {
         entries.remove(entry.getKey(), value);
       }
@@ -92,16 +95,16 @@ public class InMemoryRuntimeStore<K, V> {
     if (maxSize <= 0 || entries.size() <= maxSize) {
       return;
     }
-    List<Map.Entry<K, StoreEntry<V>>> candidates =
-        new ArrayList<Map.Entry<K, StoreEntry<V>>>(entries.entrySet());
-    Collections.sort(candidates, new Comparator<Map.Entry<K, StoreEntry<V>>>() {
+    List<Map.Entry<K, CacheEntry<V>>> candidates =
+        new ArrayList<Map.Entry<K, CacheEntry<V>>>(entries.entrySet());
+    Collections.sort(candidates, new Comparator<Map.Entry<K, CacheEntry<V>>>() {
       @Override
-      public int compare(Map.Entry<K, StoreEntry<V>> left, Map.Entry<K, StoreEntry<V>> right) {
+      public int compare(Map.Entry<K, CacheEntry<V>> left, Map.Entry<K, CacheEntry<V>> right) {
         long diff = left.getValue().getLastAccessAt() - right.getValue().getLastAccessAt();
         return diff == 0L ? 0 : (diff < 0L ? -1 : 1);
       }
     });
-    for (Map.Entry<K, StoreEntry<V>> candidate : candidates) {
+    for (Map.Entry<K, CacheEntry<V>> candidate : candidates) {
       if (entries.size() <= maxSize) {
         return;
       }

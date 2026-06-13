@@ -1,5 +1,8 @@
 package wang.minggen.flowgram.runtime.node.builtin;
 
+/**
+ * 内置节点执行器的核心类型。
+ */
 final class ConditionNodeConstants {
   static final String FIELD_BRANCH = "branch";
   static final String FIELD_CONDITIONS = "conditions";

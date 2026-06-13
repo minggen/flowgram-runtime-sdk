@@ -3,6 +3,9 @@ package wang.minggen.flowgram.runtime.bridge;
 import java.util.Collections;
 import java.util.List;
 
+/**
+ * 前后端桥接层的扩展契约。
+ */
 public interface CanvasRepository {
 
   void save(BridgeCanvas canvas);

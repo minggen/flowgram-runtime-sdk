@@ -1,5 +1,8 @@
 package wang.minggen.flowgram.runtime.core;
 
+/**
+ * 运行时常量和字段定义使用的常量集合。
+ */
 public final class RuntimeConstants {
   public static final String LOCALHOST = "127.0.0.1";
   public static final int DEFAULT_DEBUG_SERVER_PORT = 0;

@@ -2,6 +2,9 @@ package wang.minggen.flowgram.runtime.node.builtin;
 
 import java.util.Map;
 
+/**
+ * 内置节点执行器的核心类型。
+ */
 class HttpNodeConfig {
   private final String method;
   private final String url;

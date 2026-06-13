@@ -27,6 +27,9 @@ import wang.minggen.flowgram.runtime.observability.ExecutionLog;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Spring Boot Starter 自动配置的核心类型。
+ */
 @RestController
 @RequestMapping("${flowgram.api.base-path:/flowgram/api}")
 public class FlowgramRuntimeController {

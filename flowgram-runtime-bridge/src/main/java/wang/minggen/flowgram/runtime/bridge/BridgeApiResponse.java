@@ -4,6 +4,9 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * 前后端桥接层的响应结果对象。
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

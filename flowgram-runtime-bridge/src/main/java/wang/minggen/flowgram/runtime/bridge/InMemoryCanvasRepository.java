@@ -8,6 +8,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * 前后端桥接层的数据访问组件。
+ */
 public class InMemoryCanvasRepository implements CanvasRepository {
   private final Map<CanvasKey, List<CanvasVersion>> histories =
       new ConcurrentHashMap<CanvasKey, List<CanvasVersion>>();

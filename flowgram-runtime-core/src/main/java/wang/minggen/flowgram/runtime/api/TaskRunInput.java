@@ -6,6 +6,9 @@ import lombok.Data;
 
 import java.util.Map;
 
+/**
+ * 工作流运行时 API 的核心类型。
+ */
 @Data
 @AllArgsConstructor
 public class TaskRunInput {

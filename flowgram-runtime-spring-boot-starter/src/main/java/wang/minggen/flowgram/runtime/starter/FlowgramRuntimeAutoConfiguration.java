@@ -20,6 +20,9 @@ import wang.minggen.flowgram.runtime.store.RuntimeStore;
 
 import java.util.List;
 
+/**
+ * Spring Boot Starter 自动配置的核心类型。
+ */
 @AutoConfiguration
 @ConditionalOnClass(WorkflowRuntime.class)
 @EnableConfigurationProperties(FlowgramRuntimeProperties.class)

@@ -9,6 +9,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.AtomicLong;
 
+/**
+ * 工作流运行时 API 的核心类型。
+ */
 @Getter
 class WorkflowTask {
   private final String id;

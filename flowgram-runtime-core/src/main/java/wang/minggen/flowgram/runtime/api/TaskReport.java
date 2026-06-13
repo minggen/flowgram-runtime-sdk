@@ -12,6 +12,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 工作流运行时 API 的核心类型。
+ */
 @Data
 @NoArgsConstructor
 public class TaskReport {

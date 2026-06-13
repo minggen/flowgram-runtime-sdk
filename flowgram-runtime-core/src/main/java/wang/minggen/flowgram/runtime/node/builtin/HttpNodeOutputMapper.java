@@ -8,6 +8,9 @@ import wang.minggen.flowgram.runtime.util.Numbers;
 import java.util.Collections;
 import java.util.Map;
 
+/**
+ * 内置节点执行器的核心类型。
+ */
 class HttpNodeOutputMapper {
 
   Map<String, Object> outputs(ExecutionContext context, Map<String, Object> request, Map<String, Object> response,

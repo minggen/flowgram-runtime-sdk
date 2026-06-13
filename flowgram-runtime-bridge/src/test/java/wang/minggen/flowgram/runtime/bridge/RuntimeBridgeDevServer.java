@@ -2,6 +2,9 @@ package wang.minggen.flowgram.runtime.bridge;
 
 import wang.minggen.flowgram.runtime.api.WorkflowRuntime;
 
+/**
+ * 本地调试入口，用于开发期间手动启动运行时服务。
+ */
 public final class RuntimeBridgeDevServer {
 
   private RuntimeBridgeDevServer() {

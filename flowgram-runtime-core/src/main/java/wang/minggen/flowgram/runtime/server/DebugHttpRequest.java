@@ -5,6 +5,9 @@ import lombok.Getter;
 import java.util.Collections;
 import java.util.Map;
 
+/**
+ * 调试 HTTP 服务的请求对象。
+ */
 @Getter
 public final class DebugHttpRequest {
   private final Map<String, String> query;

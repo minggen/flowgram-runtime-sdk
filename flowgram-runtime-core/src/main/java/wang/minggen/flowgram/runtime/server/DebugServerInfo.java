@@ -4,6 +4,9 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * 调试 HTTP 服务的核心类型。
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

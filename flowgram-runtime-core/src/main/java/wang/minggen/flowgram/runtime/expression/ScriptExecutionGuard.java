@@ -10,6 +10,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
 
+/**
+ * FlowGram Runtime 的核心类型。
+ */
 class ScriptExecutionGuard {
   private static final Pattern OBVIOUS_UNBOUNDED_LOOP =
       Pattern.compile("(while\\s*\\(\\s*true\\s*\\)|for\\s*\\(\\s*;\\s*;\\s*\\))");

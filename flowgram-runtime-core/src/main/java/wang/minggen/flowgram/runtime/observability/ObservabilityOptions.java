@@ -3,6 +3,9 @@ package wang.minggen.flowgram.runtime.observability;
 import lombok.Getter;
 import wang.minggen.flowgram.runtime.core.RuntimeDefaults;
 
+/**
+ * 运行时可观测性模型的配置项。
+ */
 @Getter
 public class ObservabilityOptions {
   private final int maxLogsPerTask;

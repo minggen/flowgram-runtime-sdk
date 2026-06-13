@@ -3,6 +3,9 @@ package wang.minggen.flowgram.runtime.api;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/**
+ * 工作流运行时 API 的核心类型。
+ */
 class FlowgramTaskRecord {
   private String taskID;
   private FlowgramTaskStatus status;

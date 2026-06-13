@@ -8,19 +8,22 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * 运行时存储层的数据访问组件。
+ */
 public class MemoryRuntimeStore implements RuntimeStore {
-  private final ConcurrentHashMap<String, StoreEntry<Object>> values =
-      new ConcurrentHashMap<String, StoreEntry<Object>>();
-  private final ConcurrentHashMap<String, StoreEntry<List<Object>>> lists =
-      new ConcurrentHashMap<String, StoreEntry<List<Object>>>();
-  private final StoreOptions options;
+  private final ConcurrentHashMap<String, CacheEntry<Object>> values =
+      new ConcurrentHashMap<String, CacheEntry<Object>>();
+  private final ConcurrentHashMap<String, CacheEntry<List<Object>>> lists =
+      new ConcurrentHashMap<String, CacheEntry<List<Object>>>();
+  private final CacheOptions options;
 
   public MemoryRuntimeStore() {
-    this(StoreOptions.defaults());
+    this(CacheOptions.defaults());
   }
 
-  public MemoryRuntimeStore(StoreOptions options) {
-    this.options = options == null ? StoreOptions.defaults() : options;
+  public MemoryRuntimeStore(CacheOptions options) {
+    this.options = options == null ? CacheOptions.defaults() : options;
   }
 
   @Override
@@ -39,7 +42,7 @@ public class MemoryRuntimeStore implements RuntimeStore {
 
   @Override
   public Object get(String key) {
-    StoreEntry<Object> entry = values.get(key);
+    CacheEntry<Object> entry = values.get(key);
     if (entry == null) {
       return null;
     }
@@ -54,7 +57,7 @@ public class MemoryRuntimeStore implements RuntimeStore {
 
   @Override
   public Object remove(String key) {
-    StoreEntry<Object> entry = values.remove(key);
+    CacheEntry<Object> entry = values.remove(key);
     return entry == null ? null : entry.getValue();
   }
 
@@ -64,14 +67,14 @@ public class MemoryRuntimeStore implements RuntimeStore {
       return false;
     }
     cleanupValue(key);
-    StoreEntry<Object> previous = values.putIfAbsent(key, entry(value, ttl));
+    CacheEntry<Object> previous = values.putIfAbsent(key, entry(value, ttl));
     cleanup();
     return previous == null;
   }
 
   @Override
   public boolean compareAndDelete(String key, Object expectedValue) {
-    StoreEntry<Object> entry = values.get(key);
+    CacheEntry<Object> entry = values.get(key);
     if (entry == null || expectedValue == null || !expectedValue.equals(entry.getValue())) {
       return false;
     }
@@ -84,11 +87,11 @@ public class MemoryRuntimeStore implements RuntimeStore {
       return;
     }
     cleanupList(key);
-    StoreEntry<List<Object>> existing = lists.get(key);
+    CacheEntry<List<Object>> existing = lists.get(key);
     if (existing == null) {
       List<Object> created = Collections.synchronizedList(new ArrayList<Object>());
-      StoreEntry<List<Object>> createdEntry = entry(created, options.getDefaultTtl());
-      StoreEntry<List<Object>> previous = lists.putIfAbsent(key, createdEntry);
+      CacheEntry<List<Object>> createdEntry = entry(created, options.getDefaultTtl());
+      CacheEntry<List<Object>> previous = lists.putIfAbsent(key, createdEntry);
       existing = previous == null ? createdEntry : previous;
     }
     synchronized (existing.getValue()) {
@@ -99,7 +102,7 @@ public class MemoryRuntimeStore implements RuntimeStore {
 
   @Override
   public List<Object> range(String key, long start, long end) {
-    StoreEntry<List<Object>> entry = lists.get(key);
+    CacheEntry<List<Object>> entry = lists.get(key);
     if (entry == null) {
       return Collections.emptyList();
     }
@@ -143,21 +146,21 @@ public class MemoryRuntimeStore implements RuntimeStore {
     lists.clear();
   }
 
-  private <V> StoreEntry<V> entry(V value, Duration ttl) {
+  private <V> CacheEntry<V> entry(V value, Duration ttl) {
     long now = System.currentTimeMillis();
-    long ttlMs = StoreOptions.toMillis(ttl);
+    long ttlMs = CacheOptions.toMillis(ttl);
     long expireAt = ttlMs <= 0L ? 0L : now + ttlMs;
-    return new StoreEntry<V>(value, now, expireAt);
+    return new CacheEntry<V>(value, now, expireAt);
   }
 
   private void cleanup() {
     long now = System.currentTimeMillis();
-    for (Map.Entry<String, StoreEntry<Object>> entry : values.entrySet()) {
+    for (Map.Entry<String, CacheEntry<Object>> entry : values.entrySet()) {
       if (entry.getValue().expired(now)) {
         values.remove(entry.getKey(), entry.getValue());
       }
     }
-    for (Map.Entry<String, StoreEntry<List<Object>>> entry : lists.entrySet()) {
+    for (Map.Entry<String, CacheEntry<List<Object>>> entry : lists.entrySet()) {
       if (entry.getValue().expired(now)) {
         lists.remove(entry.getKey(), entry.getValue());
       }
@@ -166,14 +169,14 @@ public class MemoryRuntimeStore implements RuntimeStore {
   }
 
   private void cleanupValue(String key) {
-    StoreEntry<Object> entry = values.get(key);
+    CacheEntry<Object> entry = values.get(key);
     if (entry != null && entry.expired(System.currentTimeMillis())) {
       values.remove(key, entry);
     }
   }
 
   private void cleanupList(String key) {
-    StoreEntry<List<Object>> entry = lists.get(key);
+    CacheEntry<List<Object>> entry = lists.get(key);
     if (entry != null && entry.expired(System.currentTimeMillis())) {
       lists.remove(key, entry);
     }
@@ -184,16 +187,16 @@ public class MemoryRuntimeStore implements RuntimeStore {
     if (maxSize <= 0 || values.size() + lists.size() <= maxSize) {
       return;
     }
-    List<Map.Entry<String, StoreEntry<Object>>> valueEntries =
-        new ArrayList<Map.Entry<String, StoreEntry<Object>>>(values.entrySet());
-    Collections.sort(valueEntries, new Comparator<Map.Entry<String, StoreEntry<Object>>>() {
+    List<Map.Entry<String, CacheEntry<Object>>> valueEntries =
+        new ArrayList<Map.Entry<String, CacheEntry<Object>>>(values.entrySet());
+    Collections.sort(valueEntries, new Comparator<Map.Entry<String, CacheEntry<Object>>>() {
       @Override
-      public int compare(Map.Entry<String, StoreEntry<Object>> left, Map.Entry<String, StoreEntry<Object>> right) {
+      public int compare(Map.Entry<String, CacheEntry<Object>> left, Map.Entry<String, CacheEntry<Object>> right) {
         long diff = left.getValue().getLastAccessAt() - right.getValue().getLastAccessAt();
         return diff == 0L ? 0 : (diff < 0L ? -1 : 1);
       }
     });
-    for (Map.Entry<String, StoreEntry<Object>> candidate : valueEntries) {
+    for (Map.Entry<String, CacheEntry<Object>> candidate : valueEntries) {
       if (values.size() + lists.size() <= maxSize) {
         return;
       }

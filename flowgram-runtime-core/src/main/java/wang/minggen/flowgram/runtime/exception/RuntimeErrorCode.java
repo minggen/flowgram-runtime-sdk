@@ -1,5 +1,8 @@
 package wang.minggen.flowgram.runtime.exception;
 
+/**
+ * 运行时异常模型使用的枚举定义。
+ */
 public enum RuntimeErrorCode {
   SCHEMA_INVALID,
   NODE_NOT_FOUND,

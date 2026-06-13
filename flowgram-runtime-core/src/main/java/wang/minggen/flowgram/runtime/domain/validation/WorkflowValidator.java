@@ -12,6 +12,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * 工作流校验模型的核心类型。
+ */
 public class WorkflowValidator {
 
   public ValidationResult validate(WorkflowSchema schema) {

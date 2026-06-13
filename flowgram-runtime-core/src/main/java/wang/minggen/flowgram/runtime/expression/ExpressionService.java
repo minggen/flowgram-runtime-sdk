@@ -12,6 +12,9 @@ import java.util.concurrent.Callable;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/**
+ * 表达式执行上下文的核心类型。
+ */
 public class ExpressionService {
   private static final Pattern TEMPLATE_REF = Pattern.compile("\\{\\{([^}]+)}}");
 

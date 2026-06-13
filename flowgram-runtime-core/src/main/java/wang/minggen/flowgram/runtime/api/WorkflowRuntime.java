@@ -42,6 +42,9 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 
+/**
+ * 工作流运行时 API 的核心类型。
+ */
 public class WorkflowRuntime {
   private final ExecutorService executorService;
   private final ExecutorService branchExecutorService;

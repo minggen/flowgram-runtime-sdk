@@ -11,6 +11,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * FlowGram 画布 Schema 的核心类型。
+ */
 public final class FlowGramNodeDataAdapter {
 
   private FlowGramNodeDataAdapter() {

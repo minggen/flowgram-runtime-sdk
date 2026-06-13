@@ -12,6 +12,9 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * 内置节点执行器的核心类型。
+ */
 class HttpRequestFactory {
   private static final Set<String> METHODS_ALLOWING_BODY = new HashSet<String>(
       Arrays.asList("POST", "PUT", "PATCH", "DELETE"));

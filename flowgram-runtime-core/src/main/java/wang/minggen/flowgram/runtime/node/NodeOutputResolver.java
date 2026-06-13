@@ -6,6 +6,9 @@ import wang.minggen.flowgram.runtime.schema.JsonSchema;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/**
+ * 节点执行契约的核心类型。
+ */
 public class NodeOutputResolver {
   private NodeOutputResolver() {
   }

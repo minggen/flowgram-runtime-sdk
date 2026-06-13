@@ -13,6 +13,9 @@ import java.net.URLDecoder;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/**
+ * FlowGram Runtime 的核心类型。
+ */
 final class HttpExchangeUtils {
   private final ApiResponseWriter writer;
 

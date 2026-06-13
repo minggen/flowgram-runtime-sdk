@@ -5,6 +5,9 @@ import lombok.Data;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * FlowGram 画布 Schema 的核心类型。
+ */
 @Data
 public class WorkflowSchema {
   private List<WorkflowNodeSchema> nodes = new ArrayList<WorkflowNodeSchema>();

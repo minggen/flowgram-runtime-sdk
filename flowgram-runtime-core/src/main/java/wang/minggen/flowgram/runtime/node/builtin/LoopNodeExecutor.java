@@ -17,6 +17,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 内置节点执行器的节点执行实现。
+ */
 public class LoopNodeExecutor implements NodeExecutor {
   private final ExpressionService expressionService;
 

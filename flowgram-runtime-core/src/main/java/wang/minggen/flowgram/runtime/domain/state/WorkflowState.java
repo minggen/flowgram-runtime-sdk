@@ -10,6 +10,9 @@ import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/**
+ * 工作流变量状态模型的核心类型。
+ */
 public class WorkflowState {
   private static final Pattern TEMPLATE_REF = Pattern.compile("\\{\\{([^}]+)}}");
 

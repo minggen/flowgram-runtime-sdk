@@ -2,6 +2,9 @@ package wang.minggen.flowgram.runtime.core;
 
 import java.time.Duration;
 
+/**
+ * 运行时常量和字段定义的核心类型。
+ */
 public final class RuntimeDefaults {
   public static final int WORKER_CORE_THREADS = 4;
   public static final int WORKER_MAX_THREADS = 32;
