@@ -6,7 +6,7 @@
 
   <groupId>wang.minggen.flowgram</groupId>
   <artifactId>flowgram-runtime-sdk</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.1</version>
   <packaging>pom</packaging>
 
   <name>FlowGram Runtime SDK</name>
@@ -200,8 +200,8 @@
             <extensions>true</extensions>
             <configuration>
               <publishingServerId>central</publishingServerId>
-              <autoPublish>false</autoPublish>
-              <waitUntil>validated</waitUntil>
+              <autoPublish>true</autoPublish>
+              <waitUntil>PUBLISHED</waitUntil>
               <deploymentName>flowgram-runtime-sdk-${project.version}</deploymentName>
             </configuration>
           </plugin>
